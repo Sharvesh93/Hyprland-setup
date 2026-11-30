@@ -1,0 +1,115 @@
+@import "colors.css";
+
+* {
+    font-family: "Iosevka Nerd Font", sans-serif;
+    font-size: 13px;
+}
+
+.notification-row {
+    outline: none;
+    margin: 4px 0;
+}
+
+.notification {
+    background: @bg_base;
+    border: 1px solid @border_glass;
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.notification-content {
+    background: transparent;
+}
+
+.summary {
+    color: @text_primary;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.body {
+    color: @text_secondary;
+    font-size: 12px;
+}
+
+.time {
+    color: @text_secondary;
+    font-size: 11px;
+}
+
+.close-button {
+    background: @bg_elevated;
+    color: @text_primary;
+    border-radius: 999px;
+    border: 1px solid @border_glass;
+}
+
+.close-button:hover {
+    background: @accent_soft;
+    color: @accent;
+}
+
+.notification-action {
+    background: @bg_surface;
+    color: @text_primary;
+    border: 1px solid @border_glass;
+    border-radius: 10px;
+    margin-top: 6px;
+}
+
+.notification-action:hover {
+    background: @accent_soft;
+    border-color: @accent;
+}
+
+.control-center {
+    background: @bg_base;
+    border: 1px solid @border_glass;
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.widget-title {
+    color: @text_primary;
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 6px;
+}
+
+.widget-title > button {
+    background: @bg_surface;
+    color: @text_secondary;
+    border: 1px solid @border_glass;
+    border-radius: 10px;
+    padding: 4px 10px;
+}
+
+.widget-title > button:hover {
+    background: @accent_soft;
+    color: @accent;
+    border-color: @accent;
+}
+
+.widget-dnd {
+    background: @bg_surface;
+    border: 1px solid @border_glass;
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    color: @text_primary;
+}
+
+.widget-dnd > switch {
+    background: @bg_elevated;
+    border-radius: 999px;
+}
+
+.widget-dnd > switch:checked {
+    background: @accent;
+}
+
+.blank-window {
+    background: transparent;
+}

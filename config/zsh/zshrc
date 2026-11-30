@@ -1,0 +1,155 @@
+# Minimal Arch Interactive Zsh Configuration
+
+# Ensure user binaries are on PATH
+typeset -U path PATH
+path=("$HOME/.local/bin" $path)
+export PATH
+
+export EDITOR="nvim"
+export VISUAL="nvim"
+
+# --- Dynamic Theme Colors ---
+_minimal_arch_theme_file="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/theme.zsh"
+_minimal_arch_theme_mtime=""
+
+_minimal_arch_load_theme() {
+    [[ -r "$_minimal_arch_theme_file" ]] || return 0
+    if zmodload -F zsh/stat b:zstat 2>/dev/null; then
+        local -a st
+        if zstat -A st +mtime -- "$_minimal_arch_theme_file" 2>/dev/null; then
+            if [[ "${st[1]}" != "$_minimal_arch_theme_mtime" ]]; then
+                _minimal_arch_theme_mtime="${st[1]}"
+                source "$_minimal_arch_theme_file"
+            fi
+            return 0
+        fi
+    fi
+    source "$_minimal_arch_theme_file"
+}
+_minimal_arch_load_theme
+
+# --- History ---
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+mkdir -p "$(dirname "$HISTFILE")"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt SHARE_HISTORY
+setopt INC_APPEND_HISTORY
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_ALL_DUPS
+setopt HIST_FIND_NO_DUPS
+setopt HIST_SAVE_NO_DUPS
+setopt HIST_REDUCE_BLANKS
+setopt HIST_IGNORE_SPACE
+setopt HIST_VERIFY
+
+# --- Completion ---
+autoload -Uz compinit
+_zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
+mkdir -p "$(dirname "$_zcompdump")"
+if [[ -f "$_zcompdump"(#qNmh-24) ]] 2>/dev/null; then
+    compinit -C -d "$_zcompdump"
+else
+    compinit -d "$_zcompdump"
+fi
+
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{8}-- %d --%f'
+
+# --- Keybindings ---
+bindkey -e
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[[1;5C' forward-word
+bindkey '^[[1;5D' backward-word
+bindkey '^[[3~' delete-char
+bindkey '^[[H' beginning-of-line
+bindkey '^[[F' end-of-line
+
+# --- Git & Minimal Prompt ---
+autoload -Uz vcs_info add-zsh-hook
+setopt PROMPT_SUBST
+
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:git:*' check-for-changes true
+zstyle ':vcs_info:git:*' unstagedstr '*'
+zstyle ':vcs_info:git:*' stagedstr '+'
+zstyle ':vcs_info:git:*' formats ' %F{${MINIMAL_ARCH_SECONDARY:-#a5a0b6}} %b%u%c%f'
+zstyle ':vcs_info:git:*' actionformats ' %F{${MINIMAL_ARCH_TERTIARY:-#87a9b0}} %b (%a)%f'
+
+_minimal_arch_precmd() {
+    _minimal_arch_load_theme
+    vcs_info
+}
+add-zsh-hook precmd _minimal_arch_precmd
+
+PROMPT=$'\n''%F{${MINIMAL_ARCH_PRIMARY:-#b59790}}%~%f${vcs_info_msg_0_}'$'\n''%(?.%F{${MINIMAL_ARCH_PRIMARY:-#b59790}}❯%f.%F{#c38b7b}❯%f) '
+
+# --- Modern CLI Tool Integrations (guarded) ---
+if command -v eza >/dev/null 2>&1; then
+    alias ls="eza --icons=auto --group-directories-first"
+    alias ll="eza -la --icons=auto --group-directories-first"
+    alias lt="eza --tree --level=2 --icons=auto"
+fi
+
+if command -v fd >/dev/null 2>&1; then
+    export FZF_DEFAULT_COMMAND="fd --hidden --strip-cwd-prefix --exclude .git"
+    export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+    export FZF_ALT_C_COMMAND="fd --type=d --hidden --strip-cwd-prefix --exclude .git"
+fi
+
+if command -v fzf >/dev/null 2>&1; then
+    if fzf --zsh >/dev/null 2>&1; then
+        eval "$(fzf --zsh)"
+    else
+        [[ -r /usr/share/fzf/key-bindings.zsh ]] && source /usr/share/fzf/key-bindings.zsh
+        [[ -r /usr/share/fzf/completion.zsh ]] && source /usr/share/fzf/completion.zsh
+    fi
+fi
+
+if command -v zoxide >/dev/null 2>&1; then
+    eval "$(zoxide init zsh)"
+fi
+
+if command -v yazi >/dev/null 2>&1; then
+    y() {
+        local tmp cwd
+        tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
+        yazi "$@" --cwd-file="$tmp"
+        if cwd="$(command cat -- "$tmp")" && [[ -n "$cwd" && "$cwd" != "$PWD" ]]; then
+            builtin cd -- "$cwd"
+        fi
+        rm -f -- "$tmp"
+    }
+fi
+
+alias reload-zsh="source ~/.zshrc"
+alias clear="clear -x"
+
+# --- Native Zsh Plugins (no plugin manager overhead) ---
+for _p in \
+    /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
+    /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
+    if [[ -r "$_p" ]]; then
+        ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+        source "$_p"
+        break
+    fi
+done
+
+# Syntax highlighting must be sourced last
+for _p in \
+    /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+    /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+    if [[ -r "$_p" ]]; then
+        source "$_p"
+        break
+    fi
+done
+unset _p

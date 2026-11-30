@@ -1,10 +1,11 @@
- --  animations.lua  autostart.lua  env.lua  input.lua  keybindings.lua  look.lua  misc.lua  monitor.lua  window.lua  window_rule.lua
+-- Minimal Arch Modular Hyprland Configuration
 require("modules.monitor")
-require("modules.animations")
-require("modules.autostart")
 require("modules.env")
-require("modules.keybindings")
+require("modules.input")
 require("modules.look")
+require("modules.animations")
 require("modules.misc")
 require("modules.window")
 require("modules.window_rule")
+require("modules.keybindings")
+require("modules.autostart")

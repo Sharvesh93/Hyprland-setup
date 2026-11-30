@@ -1,0 +1,436 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Bluetooth
+import Quickshell.Services.UPower
+import Quickshell.Services.Pipewire
+
+// Event-driven system state service for clock, battery, Wi-Fi, Bluetooth,
+// audio, brightness, DND, night light, and desktop actions.
+Scope {
+    id: root
+
+    // Clock
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+    }
+
+    readonly property string timeText: clock.date.toLocaleTimeString(Qt.locale(), "HH:mm")
+    readonly property string dateShort: clock.date.toLocaleDateString(Qt.locale(), "ddd dd MMM")
+    readonly property string dateLong: clock.date.toLocaleDateString(Qt.locale(), "dddd, dd MMMM")
+
+    // Battery (UPower)
+    readonly property var batDevice: UPower.displayDevice
+    readonly property bool hasBattery: !!(batDevice && batDevice.isPresent && batDevice.isLaptopBattery)
+    readonly property int batteryPercent: hasBattery
+        ? Math.max(0, Math.min(100, Math.round(batDevice.percentage * 100)))
+        : 100
+    readonly property bool batteryCharging: !!(batDevice && (
+        batDevice.state === UPowerDeviceState.Charging ||
+        batDevice.state === UPowerDeviceState.FullyCharged ||
+        batDevice.state === UPowerDeviceState.PendingCharge
+    ))
+    readonly property string batteryStateLabel: {
+        if (!hasBattery) return "AC Power"
+        if (batDevice.state === UPowerDeviceState.FullyCharged) return "Full"
+        if (batDevice.state === UPowerDeviceState.Charging) return "Charging"
+        if (batDevice.state === UPowerDeviceState.PendingCharge) return "Threshold"
+        return "Discharging"
+    }
+    readonly property real batteryPowerWatts: hasBattery && batDevice.changeRate > 0
+        ? Math.round(batDevice.changeRate * 10) / 10
+        : 0
+    readonly property bool batteryHealthSupported: !!(hasBattery && batDevice.healthSupported)
+    readonly property int batteryHealthPercent: batteryHealthSupported
+        ? Math.round(batDevice.healthPercentage)
+        : 100
+    readonly property string batteryTimeText: {
+        if (!hasBattery) return "Plugged in"
+        const secs = batteryCharging ? batDevice.timeToFull : batDevice.timeToEmpty
+        if (!secs || secs <= 0) return batteryStateLabel
+        const hrs = Math.floor(secs / 3600)
+        const mins = Math.floor((secs % 3600) / 60)
+        if (hrs > 0) return hrs + "h " + mins + "m"
+        return mins + "m"
+    }
+    readonly property string batteryIcon: {
+        if (!hasBattery) return "󰚥"
+        if (batDevice.state === UPowerDeviceState.FullyCharged) return "󰂅"
+        if (batteryCharging) return "󰂄"
+        if (batteryPercent >= 90) return "󰁹"
+        if (batteryPercent >= 75) return "󰂁"
+        if (batteryPercent >= 55) return "󰁿"
+        if (batteryPercent >= 35) return "󰁽"
+        if (batteryPercent >= 15) return "󰁻"
+        return "󰂃"
+    }
+
+    // Power Profile (UPower PowerProfiles)
+    readonly property int powerProfile: PowerProfiles.profile
+    readonly property bool hasPerformanceProfile: PowerProfiles.hasPerformanceProfile
+    readonly property string powerProfileLabel: {
+        if (powerProfile === PowerProfile.PowerSaver) return "Saver"
+        if (powerProfile === PowerProfile.Performance) return "Performance"
+        return "Balanced"
+    }
+
+    function setPowerProfile(profileEnum) {
+        PowerProfiles.profile = profileEnum
+    }
+
+    function cyclePowerProfile() {
+        if (PowerProfiles.profile === PowerProfile.PowerSaver) {
+            PowerProfiles.profile = PowerProfile.Balanced
+        } else if (PowerProfiles.profile === PowerProfile.Balanced && PowerProfiles.hasPerformanceProfile) {
+            PowerProfiles.profile = PowerProfile.Performance
+        } else {
+            PowerProfiles.profile = PowerProfile.PowerSaver
+        }
+    }
+
+    // Audio (Pipewire)
+    readonly property var audioSink: Pipewire.defaultAudioSink
+    PwObjectTracker {
+        objects: root.audioSink ? [root.audioSink] : []
+    }
+
+    readonly property bool muted: !!(audioSink && audioSink.audio && audioSink.audio.muted)
+    readonly property int volumePercent: (audioSink && audioSink.audio)
+        ? Math.max(0, Math.min(150, Math.round(audioSink.audio.volume * 100)))
+        : 0
+    readonly property string volumeIcon: {
+        if (muted || volumePercent === 0) return "󰖁"
+        if (volumePercent < 35) return "󰕿"
+        if (volumePercent < 70) return "󰖀"
+        return "󰕾"
+    }
+
+    function setVolume(pct) {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)))
+        if (audioSink && audioSink.audio) {
+            audioSink.audio.volume = clamped / 100.0
+            if (clamped > 0 && audioSink.audio.muted) {
+                audioSink.audio.muted = false
+            }
+        } else {
+            runDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", (clamped / 100.0).toFixed(2)])
+        }
+    }
+
+    function toggleMute() {
+        if (audioSink && audioSink.audio) {
+            audioSink.audio.muted = !audioSink.audio.muted
+        } else {
+            runDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+        }
+    }
+
+    // Bluetooth (Quickshell.Bluetooth)
+    readonly property var btAdapter: Bluetooth.defaultAdapter
+    readonly property bool btAvailable: !!btAdapter
+    readonly property bool btEnabled: !!(btAdapter && btAdapter.enabled)
+    readonly property bool btDiscovering: !!(btAdapter && btAdapter.discovering)
+    readonly property var btDevices: Bluetooth.devices ? Bluetooth.devices.values : []
+    readonly property int btConnectedCount: {
+        let count = 0
+        for (let i = 0; i < btDevices.length; i++) {
+            if (btDevices[i] && btDevices[i].connected) count++
+        }
+        return count
+    }
+    readonly property string btIcon: {
+        if (!btEnabled) return "󰂲"
+        if (btConnectedCount > 0) return "󰂱"
+        return "󰂯"
+    }
+
+    function toggleBluetooth() {
+        if (!btAdapter) return
+        btAdapter.enabled = !btAdapter.enabled
+    }
+
+    function toggleBtDiscovery() {
+        if (!btAdapter || !btAdapter.enabled) return
+        btAdapter.discovering = !btAdapter.discovering
+    }
+
+    function toggleBtDevice(device) {
+        if (!device) return
+        if (device.connected) device.disconnect()
+        else if (device.paired) device.connect()
+        else device.pair()
+    }
+
+    // Wi-Fi (NetworkManager via nmcli, refreshed on events + light 10s check)
+    property bool wifiAvailable: true
+    property bool wifiEnabled: false
+    property string wifiSsid: ""
+    property int wifiSignal: 0
+    property var wifiNetworks: []
+    property bool wifiBusy: false
+    property string wifiError: ""
+
+    readonly property string wifiIcon: {
+        if (!wifiEnabled) return "󰤭"
+        if (!wifiSsid) return "󰤯"
+        if (wifiSignal >= 75) return "󰤨"
+        if (wifiSignal >= 50) return "󰤥"
+        if (wifiSignal >= 25) return "󰤢"
+        return "󰤟"
+    }
+
+    function refreshWifi(rescan) {
+        if (!wifiRadioProc.running) {
+            wifiRadioProc.running = true
+        }
+        if (rescan && !wifiScanProc.running) {
+            wifiScanProc.running = true
+        } else if (!wifiListProc.running) {
+            wifiListProc.running = true
+        }
+    }
+
+    function toggleWifi() {
+        root.wifiError = ""
+        wifiActionProc.command = ["nmcli", "radio", "wifi", root.wifiEnabled ? "off" : "on"]
+        wifiActionProc.running = false
+        wifiActionProc.running = true
+    }
+
+    function connectWifi(ssid, password) {
+        if (!ssid) return
+        root.wifiError = ""
+        root.wifiBusy = true
+        if (password && password.length > 0) {
+            wifiConnectProc.command = ["nmcli", "device", "wifi", "connect", ssid, "password", password]
+        } else {
+            wifiConnectProc.command = ["nmcli", "device", "wifi", "connect", ssid]
+        }
+        wifiConnectProc.running = false
+        wifiConnectProc.running = true
+    }
+
+    function disconnectWifi() {
+        root.wifiBusy = true
+        wifiConnectProc.command = ["sh", "-c", "dev=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2==\"wifi\"{print $1; exit}'); [ -n \"$dev\" ] && nmcli device disconnect \"$dev\""]
+        wifiConnectProc.running = false
+        wifiConnectProc.running = true
+    }
+
+    // Brightness
+    property bool hasBacklight: false
+    property int brightnessPercent: 100
+
+    function refreshBrightness() {
+        brightnessReadProc.running = false
+        brightnessReadProc.running = true
+    }
+
+    function setBrightness(pct) {
+        const clamped = Math.max(5, Math.min(100, Math.round(pct)))
+        root.brightnessPercent = clamped
+        brightnessSetProc.command = ["brightnessctl", "set", clamped + "%"]
+        brightnessSetProc.running = false
+        brightnessSetProc.running = true
+    }
+
+    // DND & Night Light
+    property bool dndEnabled: false
+    property bool nightLightEnabled: false
+
+    function refreshToggles() {
+        dndReadProc.running = false
+        dndReadProc.running = true
+        nightLightReadProc.running = false
+        nightLightReadProc.running = true
+    }
+
+    function toggleDnd() {
+        root.dndEnabled = !root.dndEnabled
+        runDetached(["swaync-client", "-d"])
+    }
+
+    function toggleNightLight() {
+        if (root.nightLightEnabled) {
+            root.nightLightEnabled = false
+            runDetached(["pkill", "-x", "hyprsunset"])
+        } else {
+            root.nightLightEnabled = true
+            runDetached(["sh", "-c", "command -v hyprsunset >/dev/null && hyprsunset -t 4200 &"])
+        }
+    }
+
+    // Desktop actions
+    function launchAppMenu() {
+        runDetached(["rofi", "-show", "drun"])
+    }
+
+    function launchPowerMenu() {
+        runDetached(["bash", Quickshell.env("HOME") + "/.config/rofi/scripts/powermenu.sh"])
+    }
+
+    function lockScreen() {
+        runDetached(["loginctl", "lock-session"])
+    }
+
+    function takeScreenshot() {
+        runDetached([
+            "sh", "-c",
+            "mkdir -p \"$HOME/Pictures/Screenshots\" && FILE=\"$HOME/Pictures/Screenshots/$(date '+%Y-%m-%d_%H-%M-%S').png\" && grim -g \"$(slurp -d)\" \"$FILE\" && wl-copy < \"$FILE\""
+        ])
+    }
+
+    function runDetached(cmd) {
+        Quickshell.execDetached(cmd)
+    }
+
+    Process {
+        id: wifiRadioProc
+        command: ["sh", "-c", "command -v nmcli >/dev/null || { echo unavailable; exit 0; }; nmcli radio wifi"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const v = this.text.trim()
+                if (v === "unavailable") {
+                    root.wifiAvailable = false
+                    root.wifiEnabled = false
+                } else {
+                    root.wifiAvailable = true
+                    root.wifiEnabled = (v === "enabled")
+                }
+            }
+        }
+    }
+
+    Process {
+        id: wifiScanProc
+        command: ["nmcli", "device", "wifi", "rescan"]
+        onExited: {
+            wifiListProc.running = false
+            wifiListProc.running = true
+        }
+    }
+
+    Process {
+        id: wifiListProc
+        command: ["sh", "-c", "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list 2>/dev/null || true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.trim().split("\n").filter(Boolean)
+                const bySsid = {}
+                let activeSsid = ""
+                let activeSig = 0
+
+                for (let i = 0; i < lines.length; i++) {
+                    const parts = lines[i].split(":")
+                    if (parts.length < 4) continue
+                    const inUse = parts[0] === "*"
+                    const sec = parts[parts.length - 1]
+                    const sig = parseInt(parts[parts.length - 2], 10) || 0
+                    const ssid = parts.slice(1, parts.length - 2).join(":")
+                    if (!ssid) continue
+
+                    if (inUse) {
+                        activeSsid = ssid
+                        activeSig = sig
+                    }
+                    if (!bySsid[ssid] || inUse || sig > bySsid[ssid].signal) {
+                        bySsid[ssid] = {
+                            ssid: ssid,
+                            signal: sig,
+                            secured: sec !== "" && sec !== "--",
+                            active: inUse
+                        }
+                    }
+                }
+
+                const list = Object.keys(bySsid).map(function(k) { return bySsid[k] })
+                list.sort(function(a, b) {
+                    if (a.active !== b.active) return a.active ? -1 : 1
+                    return b.signal - a.signal
+                })
+
+                root.wifiSsid = activeSsid
+                root.wifiSignal = activeSig
+                root.wifiNetworks = list
+            }
+        }
+    }
+
+    Process {
+        id: wifiActionProc
+        onExited: root.refreshWifi(true)
+    }
+
+    Process {
+        id: wifiConnectProc
+        property string errOut: ""
+        stderr: StdioCollector {
+            onStreamFinished: wifiConnectProc.errOut = this.text.trim()
+        }
+        onExited: function(code) {
+            root.wifiBusy = false
+            if (code !== 0) {
+                root.wifiError = wifiConnectProc.errOut || "Connection failed"
+            } else {
+                root.wifiError = ""
+            }
+            root.refreshWifi(false)
+        }
+    }
+
+    Process {
+        id: brightnessReadProc
+        command: ["sh", "-c", "command -v brightnessctl >/dev/null && brightnessctl -m 2>/dev/null | head -n1 || true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const line = this.text.trim()
+                if (!line || line.indexOf("backlight") === -1) {
+                    root.hasBacklight = false
+                    return
+                }
+                const parts = line.split(",")
+                if (parts.length >= 4) {
+                    const pct = parseInt(parts[3].replace("%", ""), 10)
+                    if (!isNaN(pct)) {
+                        root.hasBacklight = true
+                        root.brightnessPercent = pct
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: brightnessSetProc
+    }
+
+    Process {
+        id: dndReadProc
+        command: ["sh", "-c", "swaync-client -D 2>/dev/null || echo false"]
+        stdout: StdioCollector {
+            onStreamFinished: root.dndEnabled = (this.text.trim() === "true")
+        }
+    }
+
+    Process {
+        id: nightLightReadProc
+        command: ["sh", "-c", "pgrep -x hyprsunset >/dev/null 2>&1 && echo on || echo off"]
+        stdout: StdioCollector {
+            onStreamFinished: root.nightLightEnabled = (this.text.trim() === "on")
+        }
+    }
+
+    // Light background status sync only for external nmcli state changes.
+    Timer {
+        interval: 10000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            root.refreshWifi(false)
+            root.refreshBrightness()
+            root.refreshToggles()
+        }
+    }
+}

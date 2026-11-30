@@ -17,9 +17,13 @@ output_path = "~/.config/quickshell/themes/Colors.qml"
 input_path = "~/.config/matugen/templates/colors.json"
 output_path = "~/.config/quickshell/themes/colors.json"
 
-[templates.hyprland]
+[templates.hyprland_conf]
 input_path = "~/.config/matugen/templates/hyprland-colors.conf"
 output_path = "~/.config/hypr/colors.conf"
+
+[templates.hyprland_lua]
+input_path = "~/.config/matugen/templates/hyprland-colors.lua"
+output_path = "~/.config/hypr/colors.lua"
 
 [templates.rofi]
 input_path = "~/.config/matugen/templates/rofi.rasi"
@@ -28,3 +32,19 @@ output_path = "~/.config/matugen/generated/rofi.rasi"
 [templates.rofi_wallpaper]
 input_path = "~/.config/matugen/templates/rofi-wallpaper.rasi"
 output_path = "~/.config/rofi/wallpaper-select.rasi"
+
+[templates.swaync]
+input_path = "~/.config/matugen/templates/swaync-colors.css"
+output_path = "~/.config/swaync/colors.css"
+
+[templates.gtk3]
+input_path = "~/.config/matugen/templates/gtk-colors.css"
+output_path = "~/.config/gtk-3.0/colors.css"
+
+[templates.gtk4]
+input_path = "~/.config/matugen/templates/gtk-colors.css"
+output_path = "~/.config/gtk-4.0/colors.css"
+
+[templates.zsh]
+input_path = "~/.config/matugen/templates/zsh-theme.zsh"
+output_path = "~/.config/zsh/theme.zsh"

@@ -1,0 +1,43 @@
+{
+  "id": "gruvbox-material",
+  "name": "Gruvbox Material",
+  "mode": "dark",
+  "wallpaper": "gruvbox-leaves.jpg",
+  "swatches": ["#282828", "#d8a657", "#7daea3", "#a9b665"],
+  "matugen": {
+    "input": "color",
+    "source_color": "#d8a657",
+    "scheme": "scheme-tonal-spot"
+  },
+  "gtk_theme": "Adwaita-dark",
+  "icon_theme": "Adwaita",
+  "palette": {
+    "background": "#1d2021",
+    "surface": "#282828",
+    "surface_container_lowest": "#161616",
+    "surface_container_low": "#232323",
+    "surface_container": "#32302f",
+    "surface_container_high": "#3c3836",
+    "surface_container_highest": "#504945",
+    "primary": "#d8a657",
+    "primary_container": "#554223",
+    "on_primary": "#1d2021",
+    "on_primary_container": "#f2d6a2",
+    "primary_fixed": "#e7be7b",
+    "primary_fixed_dim": "#d8a657",
+    "secondary": "#7daea3",
+    "secondary_container": "#2e4842",
+    "on_secondary": "#16201e",
+    "secondary_fixed": "#9ec5bc",
+    "secondary_fixed_dim": "#7daea3",
+    "tertiary": "#a9b665",
+    "tertiary_container": "#3c4324",
+    "on_tertiary": "#191c11",
+    "on_surface": "#d4be98",
+    "on_surface_variant": "#bdae93",
+    "outline": "#7c6f64",
+    "outline_variant": "#504945",
+    "error": "#ea6962",
+    "error_container": "#572624"
+  }
+}

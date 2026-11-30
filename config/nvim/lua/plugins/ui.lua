@@ -1,97 +1,139 @@
 return {
-    -- Nerd Font Icons
+    -- Snacks: Dashboard, Floating Terminal, LazyGit, Smooth Scroll, Notifier
     {
-        "nvim-tree/nvim-web-devicons",
-        lazy = true,
+        "folke/snacks.nvim",
         opts = {
-            default = true,
+            bigfile = { enabled = true },
+            quickfile = { enabled = true },
+            scroll = {
+                enabled = true,
+                animate = {
+                    duration = { step = 12, total = 150 },
+                    easing = "outQuad",
+                },
+            },
+            indent = {
+                enabled = true,
+                char = "│",
+                scope = { enabled = true },
+            },
+            notifier = {
+                enabled = true,
+                timeout = 2500,
+                style = "compact",
+            },
+            terminal = {
+                win = {
+                    style = "float",
+                    border = "rounded",
+                    width = 0.82,
+                    height = 0.78,
+                },
+            },
+            dashboard = {
+                preset = {
+                    header = table.concat({
+                        "   __  __ _       _                 _   ___              _     ",
+                        "  |  \\/  (_)_ __ (_)_ __ ___   __ _| | / _ \\ _ __ ___  _| |__  ",
+                        "  | |\\/| | | '_ \\| | '_ ` _ \\ / _` | || | | | '__/ __|/ | '_ \\ ",
+                        "  | |  | | | | | | | | | | | | (_| | || |_| | | | (__| | | | |",
+                        "  |_|  |_|_|_| |_|_|_| |_| |_|\\__,_|_| \\___/|_|  \\___|_|_| |_|",
+                    }, "\n"),
+                    keys = {
+                        { icon = " ", key = "f", desc = "Find File", action = ":lua Snacks.dashboard.pick('files')" },
+                        { icon = " ", key = "n", desc = "New File", action = ":ene | startinsert" },
+                        { icon = " ", key = "g", desc = "Find Text", action = ":lua Snacks.dashboard.pick('live_grep')" },
+                        { icon = " ", key = "r", desc = "Recent Files", action = ":lua Snacks.dashboard.pick('oldfiles')" },
+                        { icon = " ", key = "s", desc = "Restore Session", section = "session" },
+                        { icon = "󰒲 ", key = "l", desc = "Lazy", action = ":Lazy" },
+                        { icon = " ", key = "q", desc = "Quit", action = ":qa" },
+                    },
+                },
+                sections = {
+                    { section = "header" },
+                    { section = "keys", gap = 1, padding = 1 },
+                    { section = "startup" },
+                },
+            },
+        },
+        keys = {
+            { "<leader>gg", function() Snacks.lazygit() end, desc = "LazyGit" },
         },
     },
 
-    -- Clean Input & Select UI
+    -- Noice: Minimal command-line & notification UI
     {
-        "stevearc/dressing.nvim",
-        lazy = true,
-        init = function()
-            vim.ui.select = function(...)
-                require("lazy").load({ plugins = { "dressing.nvim" } })
-                return vim.ui.select(...)
-            end
-            vim.ui.input = function(...)
-                require("lazy").load({ plugins = { "dressing.nvim" } })
-                return vim.ui.input(...)
-            end
-        end,
+        "folke/noice.nvim",
         opts = {
-            input = {
-                border = "rounded",
-                win_options = { winblend = 0 },
+            cmdline = {
+                view = "cmdline_popup",
             },
-            select = {
-                backend = { "telescope", "builtin" },
-                builtin = { border = "rounded", win_options = { winblend = 0 } },
+            presets = {
+                bottom_search = true,
+                command_palette = true,
+                long_message_to_split = true,
+                lsp_doc_border = true,
+            },
+            views = {
+                cmdline_popup = {
+                    border = { style = "rounded" },
+                },
+                popupmenu = {
+                    border = { style = "rounded" },
+                },
             },
         },
     },
 
-    -- Minimal Transparent Statusline matching Wallpaper palette
+    -- Compact statusline synced with Minimal Arch / Matugen palette
     {
         "nvim-lualine/lualine.nvim",
-        event = "VeryLazy",
-        dependencies = { "nvim-tree/nvim-web-devicons" },
         opts = function()
-            local ok, mc = pcall(require, "generated.colors")
-            local primary = (ok and mc.primary) or "#f2be6e"
-            local tertiary = (ok and mc.tertiary) or "#b7cea2"
-            local secondary = (ok and mc.secondary) or "#dcc3a1"
-            local error_col = (ok and mc.error) or "#ffb4ab"
-            local text_col = (ok and mc.text) or "#ede1d4"
-            local on_primary = (ok and mc.on_primary) or "#18130b"
-
-            local transparent_theme = {
+            local c = require("config.theme").palette()
+            local minimal_theme = {
                 normal = {
-                    a = { fg = on_primary, bg = primary, gui = "bold" },
-                    b = { fg = primary, bg = "none" },
-                    c = { fg = text_col, bg = "none" },
+                    a = { fg = c.on_primary, bg = c.primary, gui = "bold" },
+                    b = { fg = c.primary, bg = "none" },
+                    c = { fg = c.text_secondary, bg = "none" },
                 },
                 insert = {
-                    a = { fg = on_primary, bg = tertiary, gui = "bold" },
-                    b = { fg = tertiary, bg = "none" },
-                    c = { fg = text_col, bg = "none" },
+                    a = { fg = c.on_primary, bg = c.tertiary, gui = "bold" },
+                    b = { fg = c.tertiary, bg = "none" },
+                    c = { fg = c.text_secondary, bg = "none" },
                 },
                 visual = {
-                    a = { fg = on_primary, bg = secondary, gui = "bold" },
-                    b = { fg = secondary, bg = "none" },
-                    c = { fg = text_col, bg = "none" },
+                    a = { fg = c.on_primary, bg = c.secondary, gui = "bold" },
+                    b = { fg = c.secondary, bg = "none" },
+                    c = { fg = c.text_secondary, bg = "none" },
                 },
                 replace = {
-                    a = { fg = on_primary, bg = error_col, gui = "bold" },
-                    b = { fg = error_col, bg = "none" },
-                    c = { fg = text_col, bg = "none" },
+                    a = { fg = c.on_primary, bg = c.error, gui = "bold" },
+                    b = { fg = c.error, bg = "none" },
+                    c = { fg = c.text_secondary, bg = "none" },
                 },
                 command = {
-                    a = { fg = on_primary, bg = primary, gui = "bold" },
-                    b = { fg = primary, bg = "none" },
-                    c = { fg = text_col, bg = "none" },
+                    a = { fg = c.on_primary, bg = c.primary, gui = "bold" },
+                    b = { fg = c.primary, bg = "none" },
+                    c = { fg = c.text_secondary, bg = "none" },
                 },
                 inactive = {
-                    a = { fg = text_col, bg = "none", gui = "bold" },
-                    b = { fg = text_col, bg = "none" },
-                    c = { fg = text_col, bg = "none" },
+                    a = { fg = c.outline, bg = "none" },
+                    b = { fg = c.outline, bg = "none" },
+                    c = { fg = c.outline, bg = "none" },
                 },
             }
 
             return {
                 options = {
-                    theme = transparent_theme,
+                    theme = minimal_theme,
                     globalstatus = true,
                     component_separators = { left = "│", right = "│" },
                     section_separators = { left = "", right = "" },
-                    disabled_filetypes = { statusline = { "dashboard", "alpha", "neo-tree" } },
+                    disabled_filetypes = { statusline = { "snacks_dashboard", "neo-tree" } },
                 },
                 sections = {
-                    lualine_a = { { "mode", icon = "" } },
-                    lualine_b = { { "branch", icon = "󰊢" }, "diff" },
+                    lualine_a = { { "mode", fmt = function(str) return str:sub(1, 3) end } },
+                    lualine_b = { { "branch", icon = "󰊢" } },
                     lualine_c = {
                         { "filename", path = 1, symbols = { modified = " ●", readonly = " 󰌾", unnamed = "[No Name]" } },
                     },
@@ -104,103 +146,39 @@ return {
                         "filetype",
                     },
                     lualine_y = { "progress" },
-                    lualine_z = { { "location", icon = "" } },
+                    lualine_z = { "location" },
                 },
             }
         end,
     },
 
-    -- Minimal Transparent Bufferline / Tabs
+    -- Minimal buffer tabs
     {
         "akinsho/bufferline.nvim",
-        event = "VeryLazy",
-        dependencies = { "nvim-tree/nvim-web-devicons" },
-        keys = {
-            { "<leader>bp", "<Cmd>BufferLineTogglePin<CR>", desc = "Toggle Pin" },
-            { "<leader>bP", "<Cmd>BufferLineGroupClose ungrouped<CR>", desc = "Delete Non-Pinned Buffers" },
-            { "<leader>bo", "<Cmd>BufferLineCloseOthers<CR>", desc = "Delete Other Buffers" },
-            { "<leader>br", "<Cmd>BufferLineCloseRight<CR>", desc = "Delete Buffers to the Right" },
-            { "<leader>bl", "<Cmd>BufferLineCloseLeft<CR>", desc = "Delete Buffers to the Left" },
-        },
-        opts = function()
-            local ok, mc = pcall(require, "generated.colors")
-            local primary = (ok and mc.primary) or "#f2be6e"
-            local outline = (ok and mc.outline_variant) or "#383e5a"
-
-            return {
-                options = {
-                    mode = "buffers",
-                    separator_style = "thin",
-                    always_show_bufferline = false,
-                    diagnostics = "nvim_lsp",
-                    diagnostics_indicator = function(count, level)
-                        local icon = level:match("error") and "󰅚 " or "󰀪 "
-                        return " " .. icon .. count
-                    end,
-                    offsets = {
-                        {
-                            filetype = "neo-tree",
-                            text = "File Explorer",
-                            highlight = "Directory",
-                            text_align = "left",
-                        },
-                    },
-                },
-                highlights = {
-                    fill = { bg = "none" },
-                    background = { bg = "none" },
-                    buffer_selected = { fg = primary, bg = "none", bold = true, italic = false },
-                    buffer_visible = { bg = "none" },
-                    separator = { fg = outline, bg = "none" },
-                    separator_selected = { fg = outline, bg = "none" },
-                    separator_visible = { fg = outline, bg = "none" },
-                    tab = { bg = "none" },
-                    tab_selected = { bg = "none" },
-                    tab_close = { bg = "none" },
-                    close_button = { bg = "none" },
-                    close_button_visible = { bg = "none" },
-                    close_button_selected = { bg = "none" },
-                    modified = { bg = "none" },
-                    modified_visible = { bg = "none" },
-                    modified_selected = { bg = "none" },
-                    indicator_selected = { fg = primary, bg = "none" },
-                },
+        opts = function(_, opts)
+            local c = require("config.theme").palette()
+            opts.options = vim.tbl_deep_extend("force", opts.options or {}, {
+                separator_style = "thin",
+                always_show_bufferline = false,
+                show_buffer_close_icons = false,
+                show_close_icon = false,
+            })
+            opts.highlights = {
+                fill = { bg = "none" },
+                background = { bg = "none", fg = c.outline },
+                buffer_selected = { fg = c.primary, bg = "none", bold = true, italic = false },
+                buffer_visible = { bg = "none", fg = c.text_secondary },
+                separator = { fg = c.outline_variant, bg = "none" },
+                separator_selected = { fg = c.outline_variant, bg = "none" },
+                separator_visible = { fg = c.outline_variant, bg = "none" },
+                indicator_selected = { fg = c.primary, bg = "none" },
             }
         end,
     },
 
-    -- Indentation Guides
-    {
-        "lukas-reineke/indent-blankline.nvim",
-        main = "ibl",
-        event = { "BufReadPost", "BufNewFile" },
-        opts = {
-            indent = {
-                char = "│",
-                tab_char = "│",
-            },
-            scope = { enabled = true, show_start = false, show_end = false },
-            exclude = {
-                filetypes = {
-                    "help",
-                    "alpha",
-                    "dashboard",
-                    "neo-tree",
-                    "Trouble",
-                    "lazy",
-                    "mason",
-                    "notify",
-                    "toggleterm",
-                    "lazyterm",
-                },
-            },
-        },
-    },
-
-    -- Which-Key
+    -- Which-key clean groups & rounded frame
     {
         "folke/which-key.nvim",
-        event = "VeryLazy",
         opts = {
             preset = "modern",
             win = {
@@ -208,31 +186,10 @@ return {
                 padding = { 1, 2 },
             },
             spec = {
-                { "<leader>b", group = "Buffers" },
-                { "<leader>c", group = "Code" },
-                { "<leader>f", group = "Find / Telescope" },
-                { "<leader>g", group = "Git" },
                 { "<leader>l", group = "LSP / Diagnostics" },
-                { "<leader>s", group = "Split Windows" },
+                { "<leader>s", group = "Search / Splits" },
                 { "<leader>t", group = "Terminal" },
-                { "<leader>u", group = "UI Toggles" },
             },
-        },
-    },
-
-    -- Todo Comments
-    {
-        "folke/todo-comments.nvim",
-        cmd = { "TodoTrouble", "TodoTelescope" },
-        event = { "BufReadPost", "BufNewFile" },
-        dependencies = { "nvim-lua/plenary.nvim" },
-        opts = {
-            signs = true,
-        },
-        keys = {
-            { "]t", function() require("todo-comments").jump_next() end, desc = "Next Todo Comment" },
-            { "[t", function() require("todo-comments").jump_prev() end, desc = "Previous Todo Comment" },
-            { "<leader>ft", "<cmd>TodoTelescope<cr>", desc = "Find Todos" },
         },
     },
 }

@@ -1,58 +1,74 @@
+-- Autocmds loaded automatically by LazyVim
 local autocmd = vim.api.nvim_create_autocmd
 local augroup = vim.api.nvim_create_augroup
 
-local general_group = augroup("GeneralSettings", { clear = true })
+local minimal_group = augroup("MinimalArchAutocmds", { clear = true })
 
--- Highlight on yank
-autocmd("TextYankPost", {
-    group = general_group,
+-- Re-apply Minimal Arch / Matugen highlights on colorscheme change
+autocmd({ "ColorScheme", "UIEnter" }, {
+    group = minimal_group,
     callback = function()
-        vim.highlight.on_yank({ higroup = "IncSearch", timeout = 150 })
+        require("config.theme").apply()
     end,
-    desc = "Highlight text on yank",
+    desc = "Apply Minimal Arch theme highlights",
 })
 
--- Resize splits if window is resized
-autocmd("VimResized", {
-    group = general_group,
+-- Live reload Matugen palette on SIGUSR1 (triggered by theme-ctl)
+autocmd("Signal", {
+    group = minimal_group,
+    pattern = "SIGUSR1",
     callback = function()
-        local current_tab = vim.fn.tabpagenr()
-        vim.cmd("tabdo wincmd =")
-        vim.cmd("tabnext " .. current_tab)
+        vim.schedule(function()
+            require("config.theme").reload()
+        end)
     end,
-    desc = "Auto-resize splits on terminal resize",
+    desc = "Hot-reload Matugen colors on SIGUSR1",
 })
 
--- Close certain filetypes with <q>
-autocmd("FileType", {
-    group = general_group,
-    pattern = {
-        "PlenaryTestPopup",
-        "help",
-        "lspinfo",
-        "man",
-        "notify",
-        "qf",
-        "query",
-        "checkhealth",
-        "gitsigns.blame",
-    },
-    callback = function(event)
-        vim.bo[event.buf].buflisted = false
-        vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = event.buf, silent = true })
-    end,
-    desc = "Close utility buffers with q",
+-- Also reload if lua/generated/colors.lua mtime changed when returning focus
+local colors_file = vim.fn.stdpath("config") .. "/lua/generated/colors.lua"
+local last_mtime = nil
+local function sync_colors_if_changed()
+    local stat = (vim.uv or vim.loop).fs_stat(colors_file)
+    if not stat then
+        return
+    end
+    local mtime = stat.mtime.sec
+    if last_mtime == nil then
+        last_mtime = mtime
+    elseif mtime ~= last_mtime then
+        last_mtime = mtime
+        require("config.theme").reload()
+    end
+end
+
+autocmd("FocusGained", {
+    group = minimal_group,
+    callback = sync_colors_if_changed,
+    desc = "Sync Matugen colors when terminal regains focus",
 })
 
--- Auto-create missing parent directories when saving a file
+-- Auto-create parent directories before writing a file
 autocmd("BufWritePre", {
-    group = general_group,
+    group = minimal_group,
     callback = function(event)
         if event.match:match("^%w%w+:[\\/][\\/]") then
             return
         end
-        local file = vim.uv.fs_realpath(event.match) or event.match
+        local file = (vim.uv or vim.loop).fs_realpath(event.match) or event.match
         vim.fn.mkdir(vim.fn.fnamemodify(file, ":p:h"), "p")
     end,
-    desc = "Create missing parent directories on save",
+    desc = "Auto-create missing parent directories",
+})
+
+-- Use 2-space indentation for web/config filetypes
+autocmd("FileType", {
+    group = minimal_group,
+    pattern = { "javascript", "typescript", "javascriptreact", "typescriptreact", "html", "css", "json", "yaml", "markdown" },
+    callback = function()
+        vim.opt_local.tabstop = 2
+        vim.opt_local.shiftwidth = 2
+        vim.opt_local.softtabstop = 2
+    end,
+    desc = "Use 2-space indent for web and markup filetypes",
 })

@@ -1,4 +1,0 @@
-# This file contains fish universal variable definitions.
-# VERSION: 3.0
-SETUVAR fish_greeting:\x1d
-SETUVAR fish_user_paths:/home/ghostty/\x2elocal/bin/gh_2\x2e105\x2e0_linux_amd64/bin/

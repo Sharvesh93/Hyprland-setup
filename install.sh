@@ -1,113 +1,184 @@
 #!/usr/bin/env bash
+# Minimal Arch Desktop Environment Installer
+# Supports fresh Arch installs, existing Hyprland installs, customized setups,
+# and idempotent re-runs with backup & rollback support.
 
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$SCRIPT_DIR/scripts/lib.sh"
 
-log() {
-    printf "\n\033[1;34m==>\033[0m %s\n" "$1"
+NON_INTERACTIVE=false
+MODE="auto"         # auto | replace | preserve
+NVIM_MODE="auto"    # auto | replace | preserve | skip
+SKIP_PACKAGES=false
+ONLY_CONFIGS=false
+WITH_NVIM=false
+SYNC_NVIM_PLUGINS=false
+DRY_RUN=false
+NO_REBOOT=false
+ROLLBACK_DIR=""
+
+usage() {
+    cat <<'EOF'
+Usage: ./install.sh [OPTIONS]
+
+Options:
+  --non-interactive     Run without interactive prompts (safe defaults)
+  --mode <mode>         Conflict handling: auto (default), replace, preserve
+  --nvim-mode <mode>    Neovim/LazyVim handling: auto, replace, preserve, skip
+  --skip-packages       Skip package & service installation
+  --only-configs        Only install configs, wallpapers, and validate
+  --with-nvim           Replace ~/.config/nvim with Minimal Arch LazyVim (after backup)
+  --sync-nvim-plugins   Run headless LazyVim plugin sync after install
+  --dry-run             Preview all actions without modifying the system
+  --no-reboot           Skip final reboot prompt
+  --rollback <dir>      Restore a previous backup from ~/.config-backup/<ts>
+  -h, --help            Show this help message
+EOF
 }
 
-success() {
-    printf "\033[1;32m✓\033[0m %s\n" "$1"
-}
+while (( $# > 0 )); do
+    case "$1" in
+        --non-interactive) NON_INTERACTIVE=true; shift ;;
+        --mode) MODE="$2"; shift 2 ;;
+        --nvim-mode) NVIM_MODE="$2"; shift 2 ;;
+        --skip-packages) SKIP_PACKAGES=true; shift ;;
+        --only-configs) ONLY_CONFIGS=true; SKIP_PACKAGES=true; shift ;;
+        --with-nvim) WITH_NVIM=true; NVIM_MODE="replace"; shift ;;
+        --sync-nvim-plugins) SYNC_NVIM_PLUGINS=true; shift ;;
+        --dry-run) DRY_RUN=true; shift ;;
+        --no-reboot) NO_REBOOT=true; shift ;;
+        --rollback) ROLLBACK_DIR="$2"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        *) error "Unknown option: $1 (use --help for usage)" ;;
+    esac
+done
 
-warn() {
-    printf "\033[1;33mWarning:\033[0m %s\n" "$1"
-}
-
-error() {
-    printf "\033[1;31mError:\033[0m %s\n" "$1"
-    exit 1
-}
-
-# ---------------------------------------------------------------------
-# Checks
-# ---------------------------------------------------------------------
-
-[[ "$EUID" -ne 0 ]] || error "Do not run this installer as root."
+[[ "$EUID" -ne 0 ]] || error "Do not run this installer as root (it invokes sudo only when needed)."
+is_arch_linux || error "Minimal Arch installer requires Arch Linux or an Arch-based distribution."
 
 cd "$SCRIPT_DIR"
-
 chmod +x scripts/*.sh
+init_logging
+
+# Handle rollback requests immediately
+if [[ -n "$ROLLBACK_DIR" ]]; then
+    ARGS=(--restore "$ROLLBACK_DIR")
+    [[ "$DRY_RUN" == true ]] && ARGS+=(--dry-run)
+    ./scripts/backup.sh "${ARGS[@]}"
+    exit 0
+fi
 
 # Verify required scripts exist
-required_scripts=(
-    install-packages.sh
-    backup.sh
-    install-configs.sh
-    install-wallpapers.sh
-)
-
-for script in "${required_scripts[@]}"; do
-    [[ -f "scripts/$script" ]] || error "Missing scripts/$script"
+for req in lib.sh install-packages.sh backup.sh install-configs.sh install-nvim.sh install-wallpapers.sh validate.sh theme-ctl.sh wallpaper.sh; do
+    [[ -f "scripts/$req" ]] || error "Missing required script: scripts/$req"
 done
 
 # ---------------------------------------------------------------------
-# Installation
+# Environment & Scenario Detection
 # ---------------------------------------------------------------------
+DISPLAY_ENV="$(detect_display_env)"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 
-log "Installing required packages..."
-./scripts/install-packages.sh
-success "Package installation completed."
+EXISTING_ITEMS=()
+for d in hypr quickshell matugen rofi kitty swaync zsh themes; do
+    [[ -d "$CONFIG_HOME/$d" ]] && EXISTING_ITEMS+=("$d")
+done
 
-log "Backing up existing configuration..."
-./scripts/backup.sh
-success "Backup completed."
-
-log "Installing configuration files..."
-./scripts/install-configs.sh
-success "Configuration installed."
-
-log "Installing wallpapers..."
-./scripts/install-wallpapers.sh
-success "Wallpapers installed."
-
-# ---------------------------------------------------------------------
-# Shell configuration
-# ---------------------------------------------------------------------
-
-if [[ -f scripts/.zshrc ]]; then
-    cp scripts/.zshrc "$HOME/.zshrc"
-
-    success ".zshrc installed."
+if (( ${#EXISTING_ITEMS[@]} == 0 )); then
+    SCENARIO="fresh"
+elif command -v hyprland >/dev/null 2>&1; then
+    SCENARIO="existing-hyprland"
 else
-    warn ".zshrc not found. Skipping."
+    SCENARIO="existing-custom"
+fi
+
+log "Minimal Arch Installer"
+info "Scenario detected : $SCENARIO"
+info "Display session   : $DISPLAY_ENV"
+info "Target config dir : $CONFIG_HOME"
+info "Install log       : $INSTALL_LOG_FILE"
+[[ "$DRY_RUN" == true ]] && warn "DRY-RUN mode enabled: no changes will be written."
+
+if [[ "$MODE" == "auto" ]]; then
+    if (( ${#EXISTING_ITEMS[@]} > 0 )) && [[ "$NON_INTERACTIVE" == false && -t 0 ]]; then
+        printf '\nExisting configurations detected: %s\n' "${EXISTING_ITEMS[*]}"
+        printf 'Choose how to handle existing configurations:\n'
+        printf '  [1] Back up & replace desktop configs with Minimal Arch (recommended)\n'
+        printf '  [2] Preserve existing files (only add missing files + append Zsh block)\n'
+        printf '  [3] Abort\n'
+        read -rp "Selection [1/2/3] (default 1): " choice || choice="1"
+        case "${choice:-1}" in
+            1) MODE="replace" ;;
+            2) MODE="preserve" ;;
+            *) error "Installation aborted by user." ;;
+        esac
+    else
+        MODE="replace"
+    fi
 fi
 
 # ---------------------------------------------------------------------
-# Permissions
+# Stage 1: Packages & Services
 # ---------------------------------------------------------------------
-
-# Helper scripts must be executable for Hyprland keybindings to work.
-find "$HOME/.config/rofi" "$HOME/.config/hypr" -type f -name '*.sh' \
-    -exec chmod +x {} + 2>/dev/null || true
+if [[ "$SKIP_PACKAGES" == false ]]; then
+    PKG_ARGS=()
+    [[ "$NON_INTERACTIVE" == true ]] && PKG_ARGS+=(--non-interactive)
+    [[ "$DRY_RUN" == true ]] && PKG_ARGS+=(--dry-run)
+    ./scripts/install-packages.sh "${PKG_ARGS[@]}"
+else
+    info "Skipping package installation (--skip-packages / --only-configs)."
+fi
 
 # ---------------------------------------------------------------------
-# Finish
+# Stage 2: Safe Backup
 # ---------------------------------------------------------------------
+BACKUP_ARGS=()
+[[ "$WITH_NVIM" == true ]] && BACKUP_ARGS+=(--with-nvim)
+[[ "$DRY_RUN" == true ]] && BACKUP_ARGS+=(--dry-run)
+./scripts/backup.sh "${BACKUP_ARGS[@]}"
 
-echo
-success "Installation completed successfully."
+# ---------------------------------------------------------------------
+# Stage 3: Configurations & LazyVim
+# ---------------------------------------------------------------------
+CFG_ARGS=(--mode "$MODE")
+[[ "$DRY_RUN" == true ]] && CFG_ARGS+=(--dry-run)
+./scripts/install-configs.sh "${CFG_ARGS[@]}"
 
+NVIM_ARGS=(--mode "$NVIM_MODE")
+[[ "$NON_INTERACTIVE" == true ]] && NVIM_ARGS+=(--non-interactive)
+[[ "$DRY_RUN" == true ]] && NVIM_ARGS+=(--dry-run)
+[[ "$SYNC_NVIM_PLUGINS" == true ]] && NVIM_ARGS+=(--sync-plugins)
+./scripts/install-nvim.sh "${NVIM_ARGS[@]}"
 
+# ---------------------------------------------------------------------
+# Stage 4: Wallpapers & Theme Initialization
+# ---------------------------------------------------------------------
+WP_ARGS=()
+[[ "$DRY_RUN" == true ]] && WP_ARGS+=(--dry-run)
+./scripts/install-wallpapers.sh "${WP_ARGS[@]}"
+
+# ---------------------------------------------------------------------
+# Stage 5: Validation
+# ---------------------------------------------------------------------
+if [[ "$DRY_RUN" == false ]]; then
+    ./scripts/validate.sh
+else
+    info "[dry-run] Skipping post-install validation."
+fi
+
+printf '\n%s\n' "----------------------------------------------------------"
+success "Minimal Arch installation finished successfully."
 printf '%s\n' "----------------------------------------------------------"
-printf '%s\n' "------------- INSTALLATION COMPLETED SUCCESSFULLY ----------"
-printf '%s\n' "----------------------------------------------------------"
-echo "Log out and back in (or reboot) to start Hyprland with the new setup."
+printf '  • Active theme CLI : ~/.local/bin/theme-ctl list\n'
+printf '  • Start Hyprland   : start-hyprland (or log into Hyprland)\n'
+printf '  • Rollback backups : ./install.sh --rollback <backup-dir>\n'
+printf '  • Install log      : %s\n\n' "$INSTALL_LOG_FILE"
 
-# Don't fail the installer when running non-interactively (e.g. piped to a log).
-read -rp "Reboot now? [y/N]: " answer || answer="n"
-
-case "${answer,,}" in
-    y|yes)
-        if [[ "$EUID" -eq 0 ]]; then
-            reboot
-        else
-            sudo reboot
-        fi
-        ;;
-    *)
-        echo "Reboot skipped."
-        ;;
-esac
+if [[ "$DRY_RUN" == false && "$NO_REBOOT" == false && "$NON_INTERACTIVE" == false && -t 0 && "$ONLY_CONFIGS" == false ]]; then
+    if confirm_prompt "Reboot now?" "n" "$NON_INTERACTIVE"; then
+        sudo reboot
+    fi
+fi

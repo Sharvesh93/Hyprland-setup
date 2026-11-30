@@ -1,98 +1,71 @@
 #!/usr/bin/env bash
+# Idempotent wallpaper installer and initial theme applier for Minimal Arch.
 
 set -Eeuo pipefail
 
-################################################################################
-# Logging
-################################################################################
-
-log() {
-    printf "\n\033[1;34m==>\033[0m %s\n" "$1"
-}
-
-success() {
-    printf "\033[1;32m✓\033[0m %s\n" "$1"
-}
-
-warn() {
-    printf "\033[1;33mWarning:\033[0m %s\n" "$1"
-}
-
-error() {
-    printf "\033[1;31mError:\033[0m %s\n" "$1" >&2
-    exit 1
-}
-
-################################################################################
-# Paths
-################################################################################
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$SCRIPT_DIR/scripts/lib.sh"
 
 SOURCE_WALLPAPERS="$SCRIPT_DIR/Wallpapers"
-TARGET_WALLPAPERS="$HOME/Pictures/Wallpapers"
+TARGET_WALLPAPERS="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
+THEME_CTL="${THEME_CTL_BIN:-$HOME/.local/bin/theme-ctl}"
 
-SOURCE_SCRIPT="$SCRIPT_DIR/scripts/wallpaper.sh"
-TARGET_SCRIPT="$HOME/.local/bin/wallpaper.sh"
+DRY_RUN=false
+FORCE_INIT=false
 
-# Must be a file that actually exists in Wallpapers/ (the old value
-# "the_girl.jpg" did not exist, so no wallpaper or theme was ever applied).
-DEFAULT_WALLPAPER="$TARGET_WALLPAPERS/wallhaven-211xrg.jpg"
+while (( $# > 0 )); do
+    case "$1" in
+        --dry-run) DRY_RUN=true; shift ;;
+        --force-init) FORCE_INIT=true; shift ;;
+        *) error "Unknown option for install-wallpapers.sh: $1" ;;
+    esac
+done
 
-################################################################################
-# Checks
-################################################################################
+[[ -d "$SOURCE_WALLPAPERS" ]] || error "Wallpaper directory not found: $SOURCE_WALLPAPERS"
 
-[[ -d "$SOURCE_WALLPAPERS" ]] || error "Wallpaper directory not found."
+log "Installing wallpapers into $TARGET_WALLPAPERS..."
 
-################################################################################
-# Directories
-################################################################################
-
-log "Creating wallpaper directories..."
+if [[ "$DRY_RUN" == true ]]; then
+    info "[dry-run] Would copy missing/updated wallpapers to $TARGET_WALLPAPERS"
+    info "[dry-run] Would initialize theme via $THEME_CTL"
+    exit 0
+fi
 
 mkdir -p "$TARGET_WALLPAPERS"
-mkdir -p "$HOME/.local/bin"
 
-################################################################################
-# Install wallpapers
-################################################################################
+# Preserve user-added wallpapers in TARGET_WALLPAPERS while adding repo wallpapers.
+copied=0
+for src_file in "$SOURCE_WALLPAPERS"/*; do
+    [[ -f "$src_file" ]] || continue
+    base="$(basename "$src_file")"
+    dst_file="$TARGET_WALLPAPERS/$base"
+    if [[ ! -f "$dst_file" ]] || ! cmp -s "$src_file" "$dst_file"; then
+        cp -a -- "$src_file" "$dst_file"
+        ((copied++)) || true
+    fi
+done
 
-log "Copying wallpapers..."
-
-cp -a "$SOURCE_WALLPAPERS/." "$TARGET_WALLPAPERS/"
-
-success "Wallpapers installed."
-
-################################################################################
-# Install helper script
-################################################################################
-
-if [[ -f "$SOURCE_SCRIPT" ]]; then
-    install -Dm755 "$SOURCE_SCRIPT" "$TARGET_SCRIPT"
-    success "Wallpaper script installed."
+if (( copied > 0 )); then
+    success "Installed/updated $copied wallpaper(s) in $TARGET_WALLPAPERS."
 else
-    error "wallpaper.sh not found."
+    info "All bundled wallpapers already present in $TARGET_WALLPAPERS."
 fi
 
-################################################################################
-# Apply initial wallpaper + theme
-################################################################################
-
-if [[ ! -f "$DEFAULT_WALLPAPER" ]]; then
-    DEFAULT_WALLPAPER="$(find "$TARGET_WALLPAPERS" -type f \
-        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
-        -print -quit)"
-fi
-
-if [[ -n "$DEFAULT_WALLPAPER" && -f "$DEFAULT_WALLPAPER" ]]; then
-    log "Applying initial wallpaper and generating theme..."
-    if ! "$TARGET_SCRIPT" init "$DEFAULT_WALLPAPER"; then
-        warn "Could not apply the initial wallpaper/theme. Run '$TARGET_SCRIPT init' later."
+# Apply initial or active theme (skip re-applying if already active unless --force-init)
+ACTIVE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/minimal-arch/active-theme"
+if [[ -x "$THEME_CTL" ]]; then
+    if [[ "$FORCE_INIT" == true || ! -s "$ACTIVE_FILE" || ! -e "$HOME/.cache/current_wallpaper" ]]; then
+        log "Initializing active theme and Matugen tokens..."
+        if "$THEME_CTL" init; then
+            success "Theme initialized."
+        else
+            warn "Theme initialization returned non-zero; run '$THEME_CTL init' inside your session."
+        fi
+    else
+        info "Active theme already initialized ($(cat "$ACTIVE_FILE")); syncing generated templates."
+        "$THEME_CTL" init >/dev/null 2>&1 || true
     fi
 else
-    warn "No wallpapers found to apply."
+    warn "theme-ctl not found at $THEME_CTL; skipping initial theme application."
 fi
-
-echo
-success "Wallpaper installation completed."

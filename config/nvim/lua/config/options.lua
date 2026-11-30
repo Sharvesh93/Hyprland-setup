@@ -1,62 +1,65 @@
--- Neovim General Options
+-- Options loaded automatically before LazyVim plugins
+
+vim.g.mapleader = " "
+vim.g.maplocalleader = "\\"
+
+-- Use Telescope as LazyVim's picker
+vim.g.lazyvim_picker = "telescope"
+
+-- Keep subtle animations responsive
+vim.g.snacks_animate = true
+
+-- Default to transparent liquid-glass background (toggleable with <leader>uT)
+vim.g.minimal_arch_transparent = true
+
 local opt = vim.opt
 
--- Line Numbers
+-- Typography & UI
+opt.guifont = "Iosevka Nerd Font:h11"
+opt.termguicolors = true
 opt.number = true
 opt.relativenumber = true
+opt.cursorline = true
+opt.signcolumn = "yes"
+opt.scrolloff = 8
+opt.sidescrolloff = 8
+opt.fillchars = { eob = " ", vert = "│", horiz = "─", diff = "╱" }
+opt.conceallevel = 2
+opt.pumheight = 10
+opt.pumblend = 0
+opt.winblend = 0
 
--- Tabs & Indentation
+-- Indentation
 opt.tabstop = 4
 opt.softtabstop = 4
 opt.shiftwidth = 4
 opt.expandtab = true
-opt.autoindent = true
 opt.smartindent = true
-
--- Line Wrapping
 opt.wrap = false
 
--- Search Settings
+-- Search
 opt.ignorecase = true
 opt.smartcase = true
-opt.hlsearch = true
-opt.incsearch = true
 
--- Cursor & Visuals
-opt.cursorline = true
-opt.termguicolors = true
-opt.guifont = "Maple Mono NF CN:h11"
-opt.signcolumn = "yes"
-opt.scrolloff = 8
-opt.sidescrolloff = 8
-opt.fillchars = { eob = " " } -- Hide ~ on empty lines
-
--- Clipboard & Mouse
-opt.mouse = "a"
-opt.clipboard = "unnamedplus"
-
--- Window Splits
+-- Splits & Clipboard
 opt.splitright = true
 opt.splitbelow = true
+opt.clipboard = "unnamedplus"
+opt.mouse = "a"
 
--- Backup & Undo
+-- Persistence & Responsiveness
 opt.swapfile = false
 opt.backup = false
 opt.undofile = true
-opt.undodir = vim.fn.stdpath("state") .. "/undo"
-
--- Responsiveness & Update Times
 opt.updatetime = 200
 opt.timeoutlen = 300
 
--- Popup Menu
-opt.pumheight = 10
-opt.completeopt = { "menu", "menuone", "noselect" }
+-- Integrated Zsh shell when available
+if vim.fn.executable("zsh") == 1 then
+    opt.shell = vim.fn.exepath("zsh")
+end
 
--- Conceallevel for Markdown & json
-opt.conceallevel = 0
-
--- Disable unused remote providers for speed
+-- Disable unused remote providers for faster startup
 vim.g.loaded_perl_provider = 0
 vim.g.loaded_ruby_provider = 0
 vim.g.loaded_python3_provider = 0

@@ -1,0 +1,43 @@
+{
+  "id": "minimal-monochrome",
+  "name": "Minimal Monochrome",
+  "mode": "dark",
+  "wallpaper": "monochrome-stairs.webp",
+  "swatches": ["#0b0b0c", "#e4e4e7", "#a1a1aa", "#52525b"],
+  "matugen": {
+    "input": "color",
+    "source_color": "#a1a1aa",
+    "scheme": "scheme-monochrome"
+  },
+  "gtk_theme": "Adwaita-dark",
+  "icon_theme": "Adwaita",
+  "palette": {
+    "background": "#09090b",
+    "surface": "#101012",
+    "surface_container_lowest": "#050506",
+    "surface_container_low": "#141417",
+    "surface_container": "#1b1b1f",
+    "surface_container_high": "#27272c",
+    "surface_container_highest": "#35353c",
+    "primary": "#e4e4e7",
+    "primary_container": "#3f3f46",
+    "on_primary": "#09090b",
+    "on_primary_container": "#fafafa",
+    "primary_fixed": "#f4f4f5",
+    "primary_fixed_dim": "#d4d4d8",
+    "secondary": "#a1a1aa",
+    "secondary_container": "#2e2e34",
+    "on_secondary": "#09090b",
+    "secondary_fixed": "#d4d4d8",
+    "secondary_fixed_dim": "#a1a1aa",
+    "tertiary": "#71717a",
+    "tertiary_container": "#27272a",
+    "on_tertiary": "#fafafa",
+    "on_surface": "#f4f4f5",
+    "on_surface_variant": "#a1a1aa",
+    "outline": "#63636e",
+    "outline_variant": "#323238",
+    "error": "#d4d4d8",
+    "error_container": "#3f3f46"
+  }
+}

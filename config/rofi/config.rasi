@@ -1,9 +1,13 @@
 configuration {
-	modi:                       "drun";
-    font:                       "Maple Mono NF CN 10.5";
+    modi:                       "drun,run";
+    font:                       "Iosevka Nerd Font 11";
     show-icons:                 true;
-    display-drun:               "Applications";
-	drun-display-format:        "{name}";
+    display-drun:               "Apps";
+    display-run:                "Run";
+    drun-display-format:        "{name}";
+    matching:                   "fuzzy";
+    sort:                       true;
+    sorting-method:             "fzf";
 }
 
 @theme "~/.config/matugen/generated/rofi.rasi"

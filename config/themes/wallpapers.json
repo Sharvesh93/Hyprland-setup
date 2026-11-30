@@ -1,0 +1,64 @@
+{
+  "wallpapers": [
+    {
+      "file": "horizon.jpg",
+      "title": "New Horizons",
+      "theme": "horizon"
+    },
+    {
+      "file": "gruvbox-leaves.jpg",
+      "title": "Forest Leaves",
+      "theme": "gruvbox-material"
+    },
+    {
+      "file": "nord-city.webp",
+      "title": "Nordic Dusk",
+      "theme": "nord"
+    },
+    {
+      "file": "catppuccin-waves.webp",
+      "title": "Mocha Waves",
+      "theme": "catppuccin"
+    },
+    {
+      "file": "monochrome-stairs.webp",
+      "title": "Twisted Stairs",
+      "theme": "minimal-monochrome"
+    },
+    {
+      "file": "SpiderMan.jpg",
+      "title": "Miles Morales",
+      "theme": "minimal-monochrome"
+    },
+    {
+      "file": "Raiden.png",
+      "title": "Raiden",
+      "theme": "horizon"
+    },
+    {
+      "file": "1004017-colorized.png",
+      "title": "Colorized Abstract",
+      "theme": "catppuccin"
+    },
+    {
+      "file": "wallhaven-5y3vx7.png",
+      "title": "Midnight Peak",
+      "theme": "nord"
+    },
+    {
+      "file": "wallhaven-5yzd98.png",
+      "title": "Quiet Geometry",
+      "theme": "horizon"
+    },
+    {
+      "file": "wallhaven-yqg6r7.jpg",
+      "title": "Dark Ridge",
+      "theme": "nord"
+    },
+    {
+      "file": "8130a652e2f58b7d1cb911b53b404392.webp",
+      "title": "Shadow Silhouette",
+      "theme": "minimal-monochrome"
+    }
+  ]
+}

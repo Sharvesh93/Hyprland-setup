@@ -1,0 +1,10 @@
+{
+  "default_theme": "horizon",
+  "themes": [
+    "horizon",
+    "gruvbox-material",
+    "nord",
+    "catppuccin",
+    "minimal-monochrome"
+  ]
+}
