@@ -1,8 +1,8 @@
 <div align="center">
 
-# Minimal Arch — Hyprland Desktop Environment
+# Minimal Arch — Liquid Glass Edition
 
-A cohesive, minimal **Arch Linux + Hyprland** desktop built around a **QuickShell Dynamic Island** interface, liquid-glass surfaces, **Matugen** dynamic theming, **Zsh**, **Kitty**, **Rofi**, **SwayNC**, **Hyprlock**, and **Hypridle**.
+A cohesive, minimal **Arch Linux + Hyprland** desktop built around a **QuickShell Dynamic Island** interface, layered liquid-glass surfaces, **Matugen** dynamic theming, **LazyVim**, **Zsh**, **Kitty**, **Rofi**, **SwayNC**, **Hyprlock**, and **Hypridle**.
 
 ![Arch Linux](https://img.shields.io/badge/Arch%20Linux-1793D1?style=for-the-badge&logo=arch-linux&logoColor=white)
 ![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-58E1FF?style=for-the-badge&logo=wayland&logoColor=white)
@@ -14,10 +14,10 @@ A cohesive, minimal **Arch Linux + Hyprland** desktop built around a **QuickShel
 
 ## Features
 
-- **Centered Floating Status Bar & Dynamic Island (QuickShell)** — Compact centered top pill containing only essential controls (application launcher, active theme dot, clock & date, Wi-Fi, Bluetooth, battery) with zero workspace clutter. Clicking segments smoothly morphs the pill into **Themes**, **Wallpapers**, **Quick Settings**, **Wi-Fi**, **Bluetooth**, or **Battery** panels with click-outside and `Escape` dismissal.
-- **Atomic Theme Architecture (`theme-ctl`)** — Five built-in presets (**Horizon**, **Gruvbox Material**, **Nord**, **Catppuccin**, **Minimal Monochrome**). Switching themes atomically stages and applies wallpaper, Matugen palette generation, QuickShell colors, Kitty, Rofi, SwayNC, GTK 3/4, Hyprland borders, Hyprlock, Neovim, and Zsh tokens with lock-file protection and rollback-safe failure handling.
-- **Matugen Integration** — Unified templates in `config/matugen/templates/` driving every desktop component from a single color token set (with preset palette fallback if `matugen` is unavailable).
-- **Liquid-Glass Visual Language** — Translucent surfaces, subtle compositor backdrop blur (`ignore_alpha` tuned), hairline borders, and 150–200 ms easing curves.
+- **Centered Floating Status Bar & Dynamic Island (QuickShell)** — Compact centered top pill containing only: Spider-Man vector launcher emblem, clock & date, Wi-Fi status, Bluetooth status, and battery status/percentage (no workspace clutter, no theme/wallpaper buttons in the visible bar). Clicking segments smoothly morphs the pill into **Quick Settings** (audio output, microphone, brightness, Wi-Fi, Bluetooth, DND, Night Light, Power Mode), **Wi-Fi**, **Bluetooth**, or **Power** panels with click-outside (`HyprlandFocusGrab`) and `Escape` dismissal.
+- **Single-Bar Guarantee (Omarchy & Waybar Safe)** — On Omarchy systems, the installer and Hyprland autostart persistently enable Omarchy's `bar-off` toggle (`~/.local/state/omarchy/toggles/bar-off` + `omarchy-shell -q omarchy.bar syncHidden`), disable any legacy `waybar.service`, and launch our shell via `qs -n -p ~/.config/quickshell/shell.qml` so only one centered bar runs across reboots and installer reruns.
+- **Liquid-Glass Visual System** — Multi-layered translucent surfaces (`GlassSurface.qml` at `0.30–0.42` alpha) with diagonal tonal transmission, convex top & bottom lens specular reflections, illuminated inner hairline rims, hollow outer shadow rings (unoccluded center), and Hyprland compositor backdrop blur (`BackgroundEffect.blurRegion`, `ignore_alpha = 0.08`, `vibrancy = 0.50`).
+- **Atomic Theme Architecture (`theme-ctl`)** — Five built-in presets (**Horizon**, **Gruvbox Material**, **Nord**, **Catppuccin**, **Minimal Monochrome**), accessible via `Super + Shift + Space` or CLI. Switching themes atomically stages and applies wallpaper (via `awww` and `omarchy-theme-bg-set` when Omarchy shell is running), Matugen palette generation, QuickShell colors, Kitty, Rofi, SwayNC, GTK 3/4, Hyprland borders, Hyprlock, Neovim (`SIGUSR1`), and Zsh tokens. `ThemeService.qml` resolves `~/.local/bin/theme-ctl`, `PATH`, or repo `scripts/theme-ctl.sh`.
 - **Modular Hyprland Lua Config** — Clean split across `config/hypr/modules/` (`monitor`, `env`, `input`, `look`, `animations`, `misc`, `window`, `window_rule`, `keybindings`, `autostart`).
 - **Zsh + Kitty** — Lightweight native Zsh setup (cached `compinit`, `zsh-autosuggestions`, `zsh-syntax-highlighting`, `vcs_info` git prompt, `fzf`/`eza`/`zoxide` integration, live theme accent colors) without plugin-manager overhead.
 - **Rofi & SwayNC** — Compact fuzzy-matching launcher, clipboard history picker (`cliphist`), power menu, and minimal notification center.
@@ -65,7 +65,7 @@ Hyprland-setup/
 
 Core packages managed by `scripts/install-packages.sh` (automatically split between `pacman` and AUR helper `paru`/`yay`):
 
-- **Compositor & Session**: `hyprland`, `hyprlock`, `hypridle`, `hyprpolkitagent`, `hyprsunset`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`
+- **Compositor & Session**: `hyprland`, `hyprlock`, `hypridle`, `hyprpolkitagent`, `hyprsunset`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`, `xdg-utils`
 - **Shell & Theming**: `quickshell`, `matugen`, `awww`, `rofi`, `swaync`, `libnotify`, `jq`, `python`
 - **Terminal, Editor & CLI**: `kitty`, `zsh`, `zsh-autosuggestions`, `zsh-syntax-highlighting`, `neovim` (>= 0.11), `ripgrep`, `lazygit`, `tree-sitter-cli`, `nodejs`, `npm`, `unzip`, `curl`, `stylua`, `shfmt`, `shellcheck`, `eza`, `fzf`, `fd`, `zoxide`
 - **Audio, Network, Power & Utilities**: `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, `networkmanager`, `nm-connection-editor`, `bluez`, `bluez-utils`, `blueman`, `power-profiles-daemon`, `brightnessctl`, `playerctl`, `grim`, `slurp`, `wl-clipboard`, `cliphist`
@@ -111,23 +111,25 @@ chmod +x install.sh
 
 ## Keybindings
 
-Defined in [keybindings.lua](config/hypr/modules/keybindings.lua):
+Defined in [keybindings.lua](config/hypr/modules/keybindings.lua) (terminal, browser, and file manager are auto-detected via [launch-app.sh](config/hypr/scripts/launch-app.sh); area screenshots via [screenshot.sh](config/hypr/scripts/screenshot.sh)):
 
 | Keys | Action |
 |------|--------|
-| `Super + Return` | Open Kitty terminal (Zsh) |
+| `Super + Return` | Open detected terminal (`kitty`, `ghostty`, `alacritty`, `foot`, etc.) |
+| `Super + Shift + Return` | Open default web browser |
+| `Super + E` | Open detected file manager (`nautilus`, `thunar`, `dolphin`, etc.) |
+| `Super + W` | Close active window |
 | `Super + Space` | Open Rofi application launcher |
-| `Super + T` | Toggle Dynamic Island **Theme Selector** |
-| `Super + W` | Toggle Dynamic Island **Wallpaper Selector** |
+| `Super + Shift + Space` | Toggle Dynamic Island **Theme Switcher** |
+| `Super + Tab` | Toggle Dynamic Island **Wallpaper Switcher** |
 | `Super + G` | Toggle Dynamic Island **Quick Settings** |
-| `Super + Tab` | Apply random wallpaper |
-| `Super + O` | Toggle SwayNC notification center |
-| `Super + V` | Clipboard history (`cliphist` + Rofi) |
+| `Print` / `Super + Shift + S` | Area screenshot to `~/Pictures/Screenshots` + clipboard |
+| `Super + Print` | Fullscreen screenshot |
 | `Super + L` | Lock screen (`hyprlock`) |
 | `Super + Escape` | Rofi power menu |
-| `Super + S` | Region screenshot to `~/Pictures/Screenshots` + clipboard |
-| `Super + Print` | Fullscreen screenshot |
-| `Super + Q / F / Y` | Close / Fullscreen / Toggle floating |
+| `Super + O` | Toggle SwayNC notification center |
+| `Super + V` | Clipboard history (`cliphist` + Rofi) |
+| `Super + F / Y / P` | Fullscreen / Toggle floating / Pseudo mode |
 
 ---
 
@@ -136,8 +138,11 @@ Defined in [keybindings.lua](config/hypr/modules/keybindings.lua):
 ### Switching Themes via CLI
 
 ```bash
-~/.local/bin/theme-ctl list
+~/.local/bin/theme-ctl list [--json]
 ~/.local/bin/theme-ctl apply nord
+~/.local/bin/theme-ctl wallpaper ~/Pictures/Wallpapers/horizon.jpg
+~/.local/bin/theme-ctl random-wallpaper
+~/.local/bin/theme-ctl wallpapers-json
 ```
 
 ### Adding or Customizing a Theme
@@ -145,11 +150,11 @@ Defined in [keybindings.lua](config/hypr/modules/keybindings.lua):
 1. Create `config/themes/presets/<my-theme>/theme.json` (installed to `~/.config/themes/presets/<my-theme>/theme.json`) following any existing preset.
 2. Add `<my-theme>` to `config/themes/presets.json`.
 3. Place its wallpaper inside `~/Pictures/Wallpapers/`.
-4. Apply with `theme-ctl apply <my-theme>` or click it in the Dynamic Island Theme Selector (`Super + T`).
+4. Apply with `theme-ctl apply <my-theme>` or click it in the Dynamic Island Theme Switcher (`Super + Shift + Space`).
 
 ### Adding Wallpapers (No QML Edits Required)
 
-Drop any `.jpg`, `.jpeg`, `.png`, `.webp`, or `.bmp` image into `~/Pictures/Wallpapers/`. It is automatically discovered by `theme-ctl wallpapers-json` and appears in the QuickShell Wallpaper Selector (`Super + W`). Optionally add a friendly title in `~/.config/themes/wallpapers.json`.
+Drop any `.jpg`, `.jpeg`, `.png`, `.webp`, or `.bmp` image into `~/Pictures/Wallpapers/`. It is automatically discovered by `theme-ctl wallpapers-json` and appears in the QuickShell Wallpaper Switcher (`Super + Tab`). Optionally add a friendly title in `~/.config/themes/wallpapers.json`.
 
 ---
 
@@ -169,7 +174,9 @@ Built on the official **LazyVim** distribution (`config/nvim/`) with modular spe
 - **Check install log**: `~/.local/state/minimal-arch/install.log`
 - **Re-run post-install validation**: `./scripts/validate.sh`
 - **Theme switch failed / stuck**: `theme-ctl` stages outputs in a temporary directory and validates before committing, so failures leave the previous theme intact. Check error output by running `~/.local/bin/theme-ctl apply <id>` in a terminal.
-- **No blur or transparency**: Ensure you are running inside Hyprland (`decoration.blur.enabled = true` in `config/hypr/modules/look.lua`). On systems without compositor blur, QuickShell surfaces remain readable using `0.72–0.80` dark surface opacity.
+- **No blur or transparency**: Ensure you are running inside Hyprland (`decoration.blur.enabled = true` in `config/hypr/modules/look.lua`). Without compositor blur (e.g., nested/software compositors), surfaces fall back to dark translucent fills (`0.30–0.42` alpha).
+- **Known limitations**: Wayland backdrop refraction relies on Hyprland compositor blur (`ignore_alpha = 0.08`, `vibrancy = 0.50`) and `BackgroundEffect.blurRegion` rather than hardware optical shader refraction; `QuickSettings` hides controls whose backend tools/hardware are absent (`brightnessctl`, `hyprsunset`, `swaync-client`, `powerprofilesctl`, Wi-Fi/Bluetooth adapters).
+- **Duplicate Omarchy top bar**: Ensure `~/.local/state/omarchy/toggles/bar-off` exists (or run `omarchy toggle bar on`). Re-running `./install.sh --only-configs` sets this automatically.
 - **Zsh plugins missing**: Ensure `zsh-autosuggestions` and `zsh-syntax-highlighting` packages are installed (`sudo pacman -S zsh-autosuggestions zsh-syntax-highlighting`).
 - **Rollback to previous configuration**:
   ```bash

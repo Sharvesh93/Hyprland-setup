@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Compact horizontal theme selector panel inside the Dynamic Island.
+// Compact horizontal theme selector inside the Dynamic Island (SUPER + SHIFT + SPACE).
 Item {
     id: root
 
@@ -9,7 +9,7 @@ Item {
     required property QtObject motion
     property bool active: false
 
-    readonly property int preferredWidth: 590
+    readonly property int preferredWidth: 600
     readonly property int preferredHeight: theme.lastError !== "" ? 196 : 168
 
     ColumnLayout {
@@ -21,18 +21,12 @@ Item {
             spacing: 8
 
             Text {
-                text: "Themes"
-                color: root.theme.textPrimary
-                font.family: root.motion.fontFamily
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
-
-            Text {
-                text: root.theme.busy ? "Applying…" : "Dynamic Matugen presets"
+                text: root.theme.busy ? "Applying theme…" : "Select preset (updates wallpaper & Matugen)"
                 color: root.theme.busy ? root.theme.primary : root.theme.textSecondary
                 font.family: root.motion.fontFamily
                 font.pixelSize: 11
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
                 Layout.fillWidth: true
             }
         }
@@ -59,12 +53,13 @@ Item {
                     radius: root.motion.cardRadius
                     color: isCurrent
                         ? root.theme.accentSoft
-                        : (hovered ? root.theme.glassTileHover : root.theme.glassTile)
+                        : (cardMouse.pressed
+                            ? Qt.rgba(root.theme.surfaceHighest.r, root.theme.surfaceHighest.g, root.theme.surfaceHighest.b, 0.50)
+                            : (hovered ? root.theme.glassTileHover : root.theme.glassTile))
                     border.width: isCurrent ? 1.5 : 1
                     border.color: isCurrent
                         ? root.theme.primary
-                        : (hovered ? root.theme.glassBorder : Qt.rgba(1, 1, 1, 0.07))
-                    scale: cardMouse.pressed ? 0.97 : 1.0
+                        : (hovered ? Qt.rgba(root.theme.primary.r, root.theme.primary.g, root.theme.primary.b, 0.45) : root.theme.glassBorder)
 
                     Behavior on color {
                         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
@@ -72,32 +67,40 @@ Item {
                     Behavior on border.color {
                         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
                     }
-                    Behavior on scale {
-                        NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
-                    }
 
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 8
                         spacing: 7
 
-                        // Mini theme surface preview strip
+                        // Mini glass surface preview
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: 9
+                            radius: 10
                             color: card.bgSwatch
                             border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, 0.10)
+                            border.color: Qt.rgba(1, 1, 1, 0.14)
+                            clip: true
 
-                            // Accent bar preview inside the mini card
+                            // Subtle specular reflection across preview card
+                            Rectangle {
+                                anchors.fill: parent
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
+                                    GradientStop { position: 0.45; color: "transparent" }
+                                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.18) }
+                                }
+                            }
+
+                            // Mini floating pill preview
                             Rectangle {
                                 anchors.top: parent.top
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.topMargin: 8
-                                width: 34
-                                height: 6
-                                radius: 3
+                                anchors.topMargin: 9
+                                width: 38
+                                height: 7
+                                radius: 3.5
                                 color: card.accentSwatch
                             }
 
@@ -107,17 +110,19 @@ Item {
                                 anchors.top: parent.top
                                 anchors.right: parent.right
                                 anchors.margins: 5
-                                width: 15
-                                height: 15
-                                radius: 7.5
+                                width: 16
+                                height: 16
+                                radius: 8
                                 color: root.theme.primary
 
                                 Text {
                                     anchors.centerIn: parent
                                     text: "✓"
-                                    color: root.theme.textonPrimary
+                                    color: root.theme.textOnPrimary
                                     font.pixelSize: 9
                                     font.bold: true
+                                    verticalAlignment: Text.AlignVCenter
+                                    horizontalAlignment: Text.AlignHCenter
                                 }
                             }
 
@@ -125,7 +130,7 @@ Item {
                             Row {
                                 anchors.bottom: parent.bottom
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottomMargin: 7
+                                anchors.bottomMargin: 8
                                 spacing: 4
 
                                 Repeater {
@@ -138,7 +143,7 @@ Item {
                                         radius: 5.5
                                         color: modelData
                                         border.width: 1
-                                        border.color: Qt.rgba(1, 1, 1, 0.18)
+                                        border.color: Qt.rgba(1, 1, 1, 0.22)
                                     }
                                 }
                             }
@@ -147,6 +152,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             text: card.modelData.name || card.modelData.id
                             color: card.isCurrent ? root.theme.primary : root.theme.textPrimary
                             font.family: root.motion.fontFamily

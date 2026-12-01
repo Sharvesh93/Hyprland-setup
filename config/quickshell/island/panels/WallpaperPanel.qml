@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Compact wallpaper selector integrated into the Dynamic Island.
+// Compact wallpaper selector integrated into the Dynamic Island (SUPER + TAB).
 Item {
     id: root
 
@@ -11,7 +11,7 @@ Item {
     property string searchQuery: ""
 
     readonly property int preferredWidth: 640
-    readonly property int preferredHeight: 332
+    readonly property int preferredHeight: 336
 
     readonly property var filteredWallpapers: {
         const list = root.theme.wallpapers || []
@@ -46,7 +46,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 30
+                Layout.preferredHeight: 32
                 radius: root.motion.controlRadius
                 color: root.theme.glassTile
                 border.width: 1
@@ -80,8 +80,8 @@ Item {
             }
 
             Rectangle {
-                Layout.preferredWidth: 88
-                Layout.preferredHeight: 30
+                Layout.preferredWidth: 92
+                Layout.preferredHeight: 32
                 radius: root.motion.controlRadius
                 color: randMouse.containsMouse ? root.theme.accentSoft : root.theme.glassTile
                 border.width: 1
@@ -94,6 +94,7 @@ Item {
                     font.family: root.motion.fontFamily
                     font.pixelSize: 11
                     font.weight: Font.Medium
+                    verticalAlignment: Text.AlignVCenter
                 }
 
                 MouseArea {
@@ -112,8 +113,9 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            cellWidth: Math.floor(width / 4)
-            cellHeight: 112
+            readonly property int columns: Math.max(2, Math.floor(width / 145))
+            cellWidth: Math.floor(width / columns)
+            cellHeight: 114
             model: root.filteredWallpapers
 
             delegate: Item {
@@ -127,17 +129,16 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: 4
-                    radius: 11
+                    radius: 12
                     clip: true
                     color: root.theme.surfaceContainer
-                    border.width: isCurrent ? 2 : 1
+                    border.width: isCurrent ? 1.5 : 1
                     border.color: isCurrent
                         ? root.theme.primary
-                        : (hovered ? root.theme.glassBorder : Qt.rgba(1, 1, 1, 0.06))
-                    scale: thumbMouse.pressed ? 0.97 : 1.0
+                        : (hovered ? Qt.rgba(root.theme.primary.r, root.theme.primary.g, root.theme.primary.b, 0.45) : root.theme.glassBorder)
 
-                    Behavior on scale {
-                        NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+                    Behavior on border.color {
+                        ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
                     }
 
                     Image {
@@ -146,21 +147,22 @@ Item {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
-                        sourceSize.width: 240
-                        sourceSize.height: 160
+                        sourceSize.width: 260
+                        sourceSize.height: 170
                     }
 
+                    // Frosted glass bottom label bar
                     Rectangle {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        height: 22
-                        color: Qt.rgba(0, 0, 0, 0.65)
+                        height: 24
+                        color: Qt.rgba(0, 0, 0, 0.56)
 
                         Text {
                             anchors.fill: parent
-                            anchors.leftMargin: 7
-                            anchors.rightMargin: 7
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
                             verticalAlignment: Text.AlignVCenter
                             text: modelData.title || modelData.file
                             color: "#f3f1f0"
@@ -175,17 +177,19 @@ Item {
                         anchors.top: parent.top
                         anchors.right: parent.right
                         anchors.margins: 6
-                        width: 16
-                        height: 16
-                        radius: 8
+                        width: 17
+                        height: 17
+                        radius: 8.5
                         color: root.theme.primary
 
                         Text {
                             anchors.centerIn: parent
                             text: "✓"
-                            color: root.theme.textonPrimary
+                            color: root.theme.textOnPrimary
                             font.pixelSize: 10
                             font.bold: true
+                            verticalAlignment: Text.AlignVCenter
+                            horizontalAlignment: Text.AlignHCenter
                         }
                     }
 

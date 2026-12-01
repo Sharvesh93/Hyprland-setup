@@ -12,8 +12,13 @@ Item {
     required property QtObject motion
     property bool active: false
 
-    readonly property int preferredWidth: 340
-    readonly property int preferredHeight: 222
+    readonly property int preferredWidth: 390
+    readonly property int preferredHeight: {
+        let h = 128
+        if (system.batteryHealthSupported) h += 24
+        if (system.hasPowerProfiles) h += 44
+        return h
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -37,6 +42,8 @@ Item {
                     color: root.system.batteryCharging ? root.theme.success : root.theme.primary
                     font.family: root.motion.fontFamily
                     font.pixelSize: 20
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: Text.AlignHCenter
                 }
             }
 
@@ -70,7 +77,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 7
             radius: 3.5
-            color: Qt.rgba(1, 1, 1, 0.08)
+            color: Qt.rgba(1, 1, 1, 0.10)
 
             Rectangle {
                 width: Math.max(8, parent.width * (root.system.batteryPercent / 100.0))
@@ -107,8 +114,9 @@ Item {
             }
         }
 
-        // Power profile selector
+        // Power profile selector (shown only when power-profiles-daemon is available)
         RowLayout {
+            visible: root.system.hasPowerProfiles
             Layout.fillWidth: true
             spacing: 6
 

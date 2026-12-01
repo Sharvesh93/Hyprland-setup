@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../components"
 
 // Quick Settings panel inside the Dynamic Island.
+// Shows only controls backed by working hardware/services on the system.
 Item {
     id: root
 
@@ -14,11 +15,27 @@ Item {
     signal switchTab(string tabId)
     signal dismiss()
 
-    readonly property int preferredWidth: 380
-    readonly property int preferredHeight: system.hasBacklight ? 298 : 252
+    readonly property int toggleCount:
+        (system.wifiAvailable ? 1 : 0) +
+        (system.btAvailable ? 1 : 0) +
+        (system.hasDnd ? 1 : 0) +
+        (system.hasNightLight ? 1 : 0) +
+        (system.hasPowerProfiles ? 1 : 0)
+    readonly property int toggleRows: Math.ceil(toggleCount / 2)
+
+    readonly property int preferredWidth: 400
+    readonly property int preferredHeight: {
+        let h = 44 // action bar + spacing
+        if (system.hasAudioSink) h += 50
+        if (system.hasMic) h += 50
+        if (system.hasBacklight) h += 50
+        if (toggleRows > 0) h += toggleRows * 60
+        return Math.max(180, h)
+    }
 
     onActiveChanged: {
         if (active) {
+            system.refreshWifi(false)
             system.refreshBrightness()
             system.refreshToggles()
         }
@@ -29,6 +46,7 @@ Item {
         spacing: 8
 
         SliderRow {
+            visible: root.system.hasAudioSink
             Layout.fillWidth: true
             theme: root.theme
             motion: root.motion
@@ -37,6 +55,18 @@ Item {
             muted: root.system.muted
             onIconClicked: root.system.toggleMute()
             onValueEdited: function(v) { root.system.setVolume(v) }
+        }
+
+        SliderRow {
+            visible: root.system.hasMic
+            Layout.fillWidth: true
+            theme: root.theme
+            motion: root.motion
+            icon: root.system.micIcon
+            value: root.system.micPercent
+            muted: root.system.micMuted
+            onIconClicked: root.system.toggleMicMute()
+            onValueEdited: function(v) { root.system.setMicVolume(v) }
         }
 
         SliderRow {
@@ -51,12 +81,44 @@ Item {
         }
 
         GridLayout {
+            visible: root.toggleCount > 0
             Layout.fillWidth: true
             columns: 2
             rowSpacing: 8
             columnSpacing: 8
 
             ToggleTile {
+                visible: root.system.wifiAvailable
+                Layout.fillWidth: true
+                theme: root.theme
+                motion: root.motion
+                icon: root.system.wifiIcon
+                label: "Wi-Fi"
+                subtitle: root.system.wifiEnabled
+                    ? (root.system.wifiSsid || "Disconnected")
+                    : "Off"
+                active: root.system.wifiEnabled
+                onClicked: root.system.toggleWifi()
+            }
+
+            ToggleTile {
+                visible: root.system.btAvailable
+                Layout.fillWidth: true
+                theme: root.theme
+                motion: root.motion
+                icon: root.system.btIcon
+                label: "Bluetooth"
+                subtitle: !root.system.btEnabled
+                    ? "Off"
+                    : (root.system.btConnectedCount > 0
+                        ? root.system.btConnectedCount + " connected"
+                        : "On")
+                active: root.system.btEnabled
+                onClicked: root.system.toggleBluetooth()
+            }
+
+            ToggleTile {
+                visible: root.system.hasDnd
                 Layout.fillWidth: true
                 theme: root.theme
                 motion: root.motion
@@ -68,6 +130,7 @@ Item {
             }
 
             ToggleTile {
+                visible: root.system.hasNightLight
                 Layout.fillWidth: true
                 theme: root.theme
                 motion: root.motion
@@ -79,7 +142,9 @@ Item {
             }
 
             ToggleTile {
+                visible: root.system.hasPowerProfiles
                 Layout.fillWidth: true
+                Layout.columnSpan: (root.toggleCount % 2 === 1) ? 2 : 1
                 theme: root.theme
                 motion: root.motion
                 icon: "󰓅"
@@ -88,32 +153,12 @@ Item {
                 active: root.system.powerProfileLabel === "Performance"
                 onClicked: root.system.cyclePowerProfile()
             }
-
-            ToggleTile {
-                Layout.fillWidth: true
-                theme: root.theme
-                motion: root.motion
-                icon: "󰏘"
-                label: "Theme"
-                subtitle: root.theme.activeThemeId
-                active: false
-                onClicked: root.switchTab("themes")
-            }
         }
 
         // Compact quick action bar
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-
-            PillButton {
-                Layout.fillWidth: true
-                theme: root.theme
-                motion: root.motion
-                icon: "󰸉"
-                label: "Walls"
-                onClicked: root.switchTab("wallpapers")
-            }
 
             PillButton {
                 Layout.fillWidth: true

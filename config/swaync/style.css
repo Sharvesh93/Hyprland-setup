@@ -11,11 +11,11 @@
 }
 
 .notification {
-    background: @bg_base;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0)), @bg_base;
     border: 1px solid @border_glass;
-    border-radius: 14px;
+    border-radius: 16px;
     padding: 10px 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
 }
 
 .notification-content {
@@ -64,9 +64,9 @@
 }
 
 .control-center {
-    background: @bg_base;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0)), @bg_base;
     border: 1px solid @border_glass;
-    border-radius: 18px;
+    border-radius: 20px;
     padding: 12px;
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 }

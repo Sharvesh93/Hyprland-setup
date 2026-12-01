@@ -6,9 +6,12 @@ import Quickshell.Services.UPower
 import Quickshell.Services.Pipewire
 
 // Event-driven system state service for clock, battery, Wi-Fi, Bluetooth,
-// audio, brightness, DND, night light, and desktop actions.
+// audio output & microphone input, brightness, DND, night light, and actions.
 Scope {
     id: root
+
+    readonly property string home: Quickshell.env("HOME")
+    readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
 
     // Clock
     SystemClock {
@@ -66,7 +69,8 @@ Scope {
         return "󰂃"
     }
 
-    // Power Profile (UPower PowerProfiles)
+    // Power Profile (UPower PowerProfiles, gated by runtime availability)
+    property bool hasPowerProfiles: false
     readonly property int powerProfile: PowerProfiles.profile
     readonly property bool hasPerformanceProfile: PowerProfiles.hasPerformanceProfile
     readonly property string powerProfileLabel: {
@@ -76,10 +80,12 @@ Scope {
     }
 
     function setPowerProfile(profileEnum) {
+        if (!hasPowerProfiles) return
         PowerProfiles.profile = profileEnum
     }
 
     function cyclePowerProfile() {
+        if (!hasPowerProfiles) return
         if (PowerProfiles.profile === PowerProfile.PowerSaver) {
             PowerProfiles.profile = PowerProfile.Balanced
         } else if (PowerProfiles.profile === PowerProfile.Balanced && PowerProfiles.hasPerformanceProfile) {
@@ -89,14 +95,21 @@ Scope {
         }
     }
 
-    // Audio (Pipewire)
+    // Audio Output & Microphone Input (Pipewire)
     readonly property var audioSink: Pipewire.defaultAudioSink
+    readonly property var audioSource: Pipewire.defaultAudioSource
     PwObjectTracker {
-        objects: root.audioSink ? [root.audioSink] : []
+        objects: {
+            const list = []
+            if (root.audioSink) list.push(root.audioSink)
+            if (root.audioSource) list.push(root.audioSource)
+            return list
+        }
     }
 
-    readonly property bool muted: !!(audioSink && audioSink.audio && audioSink.audio.muted)
-    readonly property int volumePercent: (audioSink && audioSink.audio)
+    readonly property bool hasAudioSink: !!(audioSink && audioSink.audio)
+    readonly property bool muted: !!(hasAudioSink && audioSink.audio.muted)
+    readonly property int volumePercent: hasAudioSink
         ? Math.max(0, Math.min(150, Math.round(audioSink.audio.volume * 100)))
         : 0
     readonly property string volumeIcon: {
@@ -105,6 +118,13 @@ Scope {
         if (volumePercent < 70) return "󰖀"
         return "󰕾"
     }
+
+    readonly property bool hasMic: !!(audioSource && audioSource.audio)
+    readonly property bool micMuted: !!(hasMic && audioSource.audio.muted)
+    readonly property int micPercent: hasMic
+        ? Math.max(0, Math.min(100, Math.round(audioSource.audio.volume * 100)))
+        : 0
+    readonly property string micIcon: micMuted || micPercent === 0 ? "󰍭" : "󰍬"
 
     function setVolume(pct) {
         const clamped = Math.max(0, Math.min(100, Math.round(pct)))
@@ -123,6 +143,26 @@ Scope {
             audioSink.audio.muted = !audioSink.audio.muted
         } else {
             runDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+        }
+    }
+
+    function setMicVolume(pct) {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)))
+        if (audioSource && audioSource.audio) {
+            audioSource.audio.volume = clamped / 100.0
+            if (clamped > 0 && audioSource.audio.muted) {
+                audioSource.audio.muted = false
+            }
+        } else {
+            runDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SOURCE@", (clamped / 100.0).toFixed(2)])
+        }
+    }
+
+    function toggleMicMute() {
+        if (audioSource && audioSource.audio) {
+            audioSource.audio.muted = !audioSource.audio.muted
+        } else {
+            runDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])
         }
     }
 
@@ -162,7 +202,7 @@ Scope {
         else device.pair()
     }
 
-    // Wi-Fi (NetworkManager via nmcli, refreshed on events + light 10s check)
+    // Wi-Fi (NetworkManager via nmcli)
     property bool wifiAvailable: true
     property bool wifiEnabled: false
     property string wifiSsid: ""
@@ -235,8 +275,10 @@ Scope {
         brightnessSetProc.running = true
     }
 
-    // DND & Night Light
+    // DND & Night Light (capability-checked)
+    property bool hasDnd: false
     property bool dndEnabled: false
+    property bool hasNightLight: false
     property bool nightLightEnabled: false
 
     function refreshToggles() {
@@ -244,20 +286,24 @@ Scope {
         dndReadProc.running = true
         nightLightReadProc.running = false
         nightLightReadProc.running = true
+        powerProfileCheckProc.running = false
+        powerProfileCheckProc.running = true
     }
 
     function toggleDnd() {
+        if (!root.hasDnd) return
         root.dndEnabled = !root.dndEnabled
         runDetached(["swaync-client", "-d"])
     }
 
     function toggleNightLight() {
+        if (!root.hasNightLight) return
         if (root.nightLightEnabled) {
             root.nightLightEnabled = false
             runDetached(["pkill", "-x", "hyprsunset"])
         } else {
             root.nightLightEnabled = true
-            runDetached(["sh", "-c", "command -v hyprsunset >/dev/null && hyprsunset -t 4200 &"])
+            runDetached(["hyprsunset", "-t", "4200"])
         }
     }
 
@@ -267,7 +313,7 @@ Scope {
     }
 
     function launchPowerMenu() {
-        runDetached(["bash", Quickshell.env("HOME") + "/.config/rofi/scripts/powermenu.sh"])
+        runDetached(["bash", root.configHome + "/rofi/scripts/powermenu.sh"])
     }
 
     function lockScreen() {
@@ -275,10 +321,7 @@ Scope {
     }
 
     function takeScreenshot() {
-        runDetached([
-            "sh", "-c",
-            "mkdir -p \"$HOME/Pictures/Screenshots\" && FILE=\"$HOME/Pictures/Screenshots/$(date '+%Y-%m-%d_%H-%M-%S').png\" && grim -g \"$(slurp -d)\" \"$FILE\" && wl-copy < \"$FILE\""
-        ])
+        runDetached(["bash", root.configHome + "/hypr/scripts/screenshot.sh", "area"])
     }
 
     function runDetached(cmd) {
@@ -287,7 +330,7 @@ Scope {
 
     Process {
         id: wifiRadioProc
-        command: ["sh", "-c", "command -v nmcli >/dev/null || { echo unavailable; exit 0; }; nmcli radio wifi"]
+        command: ["sh", "-c", "command -v nmcli >/dev/null || { echo unavailable; exit 0; }; nmcli -t -f DEVICE,TYPE device status 2>/dev/null | grep -q ':wifi$' || { echo unavailable; exit 0; }; nmcli radio wifi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const v = this.text.trim()
@@ -407,21 +450,46 @@ Scope {
 
     Process {
         id: dndReadProc
-        command: ["sh", "-c", "swaync-client -D 2>/dev/null || echo false"]
+        command: ["sh", "-c", "command -v swaync-client >/dev/null && pgrep -x swaync >/dev/null 2>&1 || { echo unavailable; exit 0; }; swaync-client -D 2>/dev/null || echo false"]
         stdout: StdioCollector {
-            onStreamFinished: root.dndEnabled = (this.text.trim() === "true")
+            onStreamFinished: {
+                const val = this.text.trim()
+                if (val === "unavailable") {
+                    root.hasDnd = false
+                    root.dndEnabled = false
+                } else {
+                    root.hasDnd = true
+                    root.dndEnabled = (val === "true")
+                }
+            }
         }
     }
 
     Process {
         id: nightLightReadProc
-        command: ["sh", "-c", "pgrep -x hyprsunset >/dev/null 2>&1 && echo on || echo off"]
+        command: ["sh", "-c", "command -v hyprsunset >/dev/null || { echo unavailable; exit 0; }; pgrep -x hyprsunset >/dev/null 2>&1 && echo on || echo off"]
         stdout: StdioCollector {
-            onStreamFinished: root.nightLightEnabled = (this.text.trim() === "on")
+            onStreamFinished: {
+                const val = this.text.trim()
+                if (val === "unavailable") {
+                    root.hasNightLight = false
+                    root.nightLightEnabled = false
+                } else {
+                    root.hasNightLight = true
+                    root.nightLightEnabled = (val === "on")
+                }
+            }
         }
     }
 
-    // Light background status sync only for external nmcli state changes.
+    Process {
+        id: powerProfileCheckProc
+        command: ["sh", "-c", "command -v powerprofilesctl >/dev/null && powerprofilesctl get >/dev/null 2>&1 && echo yes || echo no"]
+        stdout: StdioCollector {
+            onStreamFinished: root.hasPowerProfiles = (this.text.trim() === "yes")
+        }
+    }
+
     Timer {
         interval: 10000
         running: true

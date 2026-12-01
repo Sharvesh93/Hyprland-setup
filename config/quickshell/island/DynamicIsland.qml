@@ -7,8 +7,8 @@ import "../components"
 import "panels"
 
 // Centered Dynamic Island: collapses to a compact floating status pill and
-// morphs smoothly into Theme, Wallpaper, Quick Settings, Wi-Fi, Bluetooth,
-// and Battery panels.
+// morphs smoothly into Quick Settings, Theme, Wallpaper, Wi-Fi, Bluetooth,
+// and Battery panels with responsive sizing and layered Liquid Glass.
 PanelWindow {
     id: islandWindow
 
@@ -40,15 +40,26 @@ PanelWindow {
     }
 
     readonly property var navTabs: [
-        { id: "settings", icon: "󰒓", label: "Quick" },
-        { id: "themes", icon: "󰏘", label: "Themes" },
-        { id: "wallpapers", icon: "󰸉", label: "Walls" },
-        { id: "wifi", icon: "󰤨", label: "Wi-Fi" },
-        { id: "bluetooth", icon: "󰂯", label: "BT" },
-        { id: "battery", icon: "󰁹", label: "Power" }
+        { id: "settings", icon: "󰒓", title: "Quick Settings" },
+        { id: "themes", icon: "󰏘", title: "Themes" },
+        { id: "wallpapers", icon: "󰸉", title: "Wallpapers" },
+        { id: "wifi", icon: "󰤨", title: "Wi-Fi" },
+        { id: "bluetooth", icon: "󰂯", title: "Bluetooth" },
+        { id: "battery", icon: "󰁹", title: "Power" }
     ]
 
-    readonly property int targetWidth: {
+    readonly property string activeTitle: {
+        for (let i = 0; i < navTabs.length; i++) {
+            if (navTabs[i].id === currentPanel) return navTabs[i].title
+        }
+        return "Quick Settings"
+    }
+
+    // Responsive bounds so panels never overflow smaller displays (e.g., 1280x720)
+    readonly property int availableWidth: Math.max(320, (screen ? screen.width - 32 : 680))
+    readonly property int availableHeight: Math.max(260, (screen ? screen.height - 64 : 520))
+
+    readonly property int desiredWidth: {
         if (!expanded) return collapsedPill.implicitWidth
         if (currentPanel === "themes") return themePanel.preferredWidth
         if (currentPanel === "wallpapers") return wallpaperPanel.preferredWidth
@@ -58,9 +69,9 @@ PanelWindow {
         return quickSettingsPanel.preferredWidth
     }
 
-    readonly property int targetHeight: {
+    readonly property int desiredHeight: {
         if (!expanded) return collapsedPill.implicitHeight
-        const headerOffset = 58
+        const headerOffset = 66
         if (currentPanel === "themes") return themePanel.preferredHeight + headerOffset
         if (currentPanel === "wallpapers") return wallpaperPanel.preferredHeight + headerOffset
         if (currentPanel === "wifi") return wifiPanel.preferredHeight + headerOffset
@@ -69,19 +80,22 @@ PanelWindow {
         return quickSettingsPanel.preferredHeight + headerOffset
     }
 
+    readonly property int targetWidth: Math.min(desiredWidth, availableWidth)
+    readonly property int targetHeight: Math.min(desiredHeight, availableHeight)
+
     anchors {
         top: true
     }
     margins {
-        top: 8
+        top: 6
     }
 
-    // Keep layer surface sized to maximum expanded geometry so animations never
-    // resize the Wayland surface; `mask` restricts input strictly to `islandShell`.
-    implicitWidth: 660
-    implicitHeight: 410
+    // Extra side/bottom padding accommodates soft MultiEffect drop shadow without clipping.
+    readonly property int shadowPad: 14
+    implicitWidth: Math.min(720, availableWidth + shadowPad * 2)
+    implicitHeight: Math.min(480, availableHeight + shadowPad)
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: 44
+    exclusiveZone: motion.pillHeight + 8
     color: "transparent"
 
     WlrLayershell.namespace: "minimal-island"
@@ -92,7 +106,11 @@ PanelWindow {
         item: islandShell
     }
 
-    // Click outside the Dynamic Island surface closes it cleanly.
+    BackgroundEffect.blurRegion: Region {
+        item: islandShell
+    }
+
+    // Click outside the Dynamic Island closes it cleanly.
     HyprlandFocusGrab {
         active: islandWindow.expanded
         windows: [islandWindow]
@@ -111,6 +129,26 @@ PanelWindow {
             }
         }
 
+        // Hollow outer depth shadow rings (transparent interior keeps Hyprland
+        // backdrop blur completely unoccluded behind islandShell).
+        Rectangle {
+            anchors.fill: islandShell
+            anchors.margins: -3
+            radius: islandShell.radius + 3
+            color: "transparent"
+            border.width: 3
+            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.14 : 0.10)
+        }
+
+        Rectangle {
+            anchors.fill: islandShell
+            anchors.margins: -1
+            radius: islandShell.radius + 1
+            color: "transparent"
+            border.width: 1
+            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.24 : 0.18)
+        }
+
         GlassSurface {
             id: islandShell
             theme: islandWindow.theme
@@ -119,6 +157,7 @@ PanelWindow {
             cornerRadius: islandWindow.expanded ? islandWindow.motion.islandRadius : islandWindow.motion.pillRadius
 
             anchors.top: parent.top
+            anchors.topMargin: 2
             anchors.horizontalCenter: parent.horizontalCenter
             width: islandWindow.targetWidth
             height: islandWindow.targetHeight
@@ -164,7 +203,7 @@ PanelWindow {
             ColumnLayout {
                 id: expandedContainer
                 anchors.fill: parent
-                anchors.margins: 12
+                anchors.margins: 14
                 spacing: 10
                 visible: opacity > 0.01
                 opacity: islandWindow.expanded ? 1 : 0
@@ -174,41 +213,40 @@ PanelWindow {
                     NumberAnimation { duration: islandWindow.motion.contentFadeDuration; easing.type: Easing.OutQuad }
                 }
 
-                // Compact island navigation header
+                // Compact responsive header: active title + icon tabs + close (never clips at >= 360px)
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 6
 
-                    Repeater {
-                        model: islandWindow.navTabs
-
-                        delegate: PillButton {
-                            required property var modelData
-                            theme: islandWindow.theme
-                            motion: islandWindow.motion
-                            icon: modelData.icon
-                            label: modelData.label
-                            iconSize: 13
-                            labelSize: 11
-                            horizontalPadding: 8
-                            verticalPadding: 3
-                            active: islandWindow.currentPanel === modelData.id
-                            onClicked: islandWindow.open(modelData.id)
-                        }
+                    Text {
+                        text: islandWindow.activeTitle
+                        color: islandWindow.theme.textPrimary
+                        font.family: islandWindow.motion.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
                     }
 
-                    Item { Layout.fillWidth: true }
+                    RowLayout {
+                        spacing: 3
+                        Layout.alignment: Qt.AlignVCenter
 
-                    PillButton {
-                        theme: islandWindow.theme
-                        motion: islandWindow.motion
-                        icon: "󰀻"
-                        iconSize: 13
-                        horizontalPadding: 7
-                        verticalPadding: 3
-                        onClicked: {
-                            islandWindow.collapse()
-                            islandWindow.system.launchAppMenu()
+                        Repeater {
+                            model: islandWindow.navTabs
+
+                            delegate: PillButton {
+                                required property var modelData
+                                theme: islandWindow.theme
+                                motion: islandWindow.motion
+                                icon: modelData.icon
+                                iconSize: 13
+                                horizontalPadding: 7
+                                verticalPadding: 4
+                                active: islandWindow.currentPanel === modelData.id
+                                onClicked: islandWindow.open(modelData.id)
+                            }
                         }
                     }
 
@@ -217,13 +255,13 @@ PanelWindow {
                         motion: islandWindow.motion
                         icon: "✕"
                         iconSize: 11
-                        horizontalPadding: 7
-                        verticalPadding: 3
+                        horizontalPadding: 8
+                        verticalPadding: 4
                         onClicked: islandWindow.collapse()
                     }
                 }
 
-                // Subtle separator
+                // Subtle glass divider
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1

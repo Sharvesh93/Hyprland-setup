@@ -15,13 +15,35 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 
-THEMES_DIR="$CONFIG_HOME/themes"
+SCRIPT_ORIGIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_ORIGIN/.." && pwd)"
+
+if [[ -d "$CONFIG_HOME/themes/presets" ]]; then
+    THEMES_DIR="$CONFIG_HOME/themes"
+elif [[ -d "$REPO_ROOT/config/themes/presets" ]]; then
+    THEMES_DIR="$REPO_ROOT/config/themes"
+else
+    THEMES_DIR="$CONFIG_HOME/themes"
+fi
+
 PRESETS_DIR="$THEMES_DIR/presets"
 PRESETS_INDEX="$THEMES_DIR/presets.json"
 WALLPAPERS_META="$THEMES_DIR/wallpapers.json"
-WALLPAPER_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
+if [[ -d "${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}" ]]; then
+    WALLPAPER_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
+elif [[ -d "$REPO_ROOT/Wallpapers" ]]; then
+    WALLPAPER_DIR="$REPO_ROOT/Wallpapers"
+else
+    WALLPAPER_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
+fi
 
-MATUGEN_TEMPLATES="$CONFIG_HOME/matugen/templates"
+if [[ -d "$CONFIG_HOME/matugen/templates" ]]; then
+    MATUGEN_TEMPLATES="$CONFIG_HOME/matugen/templates"
+elif [[ -d "$REPO_ROOT/config/matugen/templates" ]]; then
+    MATUGEN_TEMPLATES="$REPO_ROOT/config/matugen/templates"
+else
+    MATUGEN_TEMPLATES="$CONFIG_HOME/matugen/templates"
+fi
 MATUGEN_GENERATED="$CONFIG_HOME/matugen/generated"
 
 STATE_DIR="$STATE_HOME/minimal-arch"
@@ -98,23 +120,30 @@ apply_wallpaper_backend() {
         ln -sfn -- "$wallpaper" "$CACHE_HOME/current_wallpaper"
     fi
 
-    # Only drive awww when running inside an active Wayland session.
-    if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v awww >/dev/null 2>&1; then
-        if ! pgrep -x awww-daemon >/dev/null 2>&1; then
-            awww-daemon >/dev/null 2>&1 &
-            local tries=0
-            while ! pgrep -x awww-daemon >/dev/null 2>&1 && (( tries < 20 )); do
-                sleep 0.05
-                ((tries++))
-            done
-            sleep 0.15
+    # Only drive Wayland wallpaper backends inside an active Wayland session.
+    if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+        # If Omarchy's shell background layer is active, keep it synchronized too.
+        if pgrep -f "/usr/share/omarchy/shell" >/dev/null 2>&1 && command -v omarchy-theme-bg-set >/dev/null 2>&1; then
+            omarchy-theme-bg-set "$wallpaper" >/dev/null 2>&1 || true
         fi
 
-        if ! awww img "$wallpaper" \
-            --transition-type fade \
-            --transition-duration 0.45 \
-            --transition-fps 60 >/dev/null 2>&1; then
-            log_warn "awww failed to set wallpaper (daemon may not be ready)."
+        if command -v awww >/dev/null 2>&1; then
+            if ! pgrep -x awww-daemon >/dev/null 2>&1; then
+                awww-daemon >/dev/null 2>&1 &
+                local tries=0
+                while ! pgrep -x awww-daemon >/dev/null 2>&1 && (( tries < 20 )); do
+                    sleep 0.05
+                    ((tries++))
+                done
+                sleep 0.15
+            fi
+
+            if ! awww img "$wallpaper" \
+                --transition-type fade \
+                --transition-duration 0.45 \
+                --transition-fps 60 >/dev/null 2>&1; then
+                log_warn "awww failed to set wallpaper (daemon may not be ready)."
+            fi
         fi
     fi
 }
@@ -622,6 +651,19 @@ cmd_wallpaper() {
     log_info "Applied wallpaper: $(basename "$wallpaper")"
 }
 
+cmd_random_wallpaper() {
+    local -a candidates=()
+    if [[ -d "$WALLPAPER_DIR" ]]; then
+        mapfile -t candidates < <(
+            find "$WALLPAPER_DIR" -type f \
+                \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' \) \
+                -print | sort
+        )
+    fi
+    (( ${#candidates[@]} > 0 )) || die "No wallpapers found in $WALLPAPER_DIR"
+    cmd_wallpaper "${candidates[RANDOM % ${#candidates[@]}]}"
+}
+
 cmd_init() {
     local active
     active="$(cmd_current)"
@@ -647,6 +689,9 @@ case "${1:-}" in
     wallpaper)
         shift
         cmd_wallpaper "$@"
+        ;;
+    random-wallpaper)
+        cmd_random_wallpaper
         ;;
     wallpapers-json)
         cmd_wallpapers_json

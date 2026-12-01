@@ -11,7 +11,7 @@ Item {
     required property QtObject motion
     property bool active: false
 
-    readonly property int preferredWidth: 360
+    readonly property int preferredWidth: 390
     readonly property int preferredHeight: 284
 
     ColumnLayout {
@@ -23,24 +23,17 @@ Item {
             spacing: 8
 
             Text {
-                text: "Bluetooth"
-                color: root.theme.textPrimary
-                font.family: root.motion.fontFamily
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
-
-            Text {
                 text: !root.system.btAvailable
-                    ? "Unavailable"
+                    ? "No Bluetooth adapter"
                     : (!root.system.btEnabled
-                        ? "Off"
+                        ? "Bluetooth is off"
                         : (root.system.btConnectedCount > 0
                             ? root.system.btConnectedCount + " connected"
                             : "Ready"))
                 color: root.system.btConnectedCount > 0 ? root.theme.primary : root.theme.textSecondary
                 font.family: root.motion.fontFamily
                 font.pixelSize: 11
+                verticalAlignment: Text.AlignVCenter
                 Layout.fillWidth: true
             }
 
@@ -98,6 +91,7 @@ Item {
                         color: isConnected ? root.theme.primary : root.theme.textSecondary
                         font.family: root.motion.fontFamily
                         font.pixelSize: 14
+                        verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
@@ -106,6 +100,7 @@ Item {
                         font.family: root.motion.fontFamily
                         font.pixelSize: 12
                         font.weight: isConnected ? Font.DemiBold : Font.Normal
+                        verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -116,13 +111,19 @@ Item {
                         color: root.theme.textSecondary
                         font.family: root.motion.fontFamily
                         font.pixelSize: 10
+                        verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
                         text: isConnected ? "Connected" : (isPaired ? "Saved" : "Pair")
-                        color: isConnected ? root.theme.primary : root.theme.textSecondary
+                        color: isActiveOrConnected(isConnected)
                         font.family: root.motion.fontFamily
                         font.pixelSize: 10
+                        verticalAlignment: Text.AlignVCenter
+
+                        function isActiveOrConnected(c) {
+                            return c ? root.theme.primary : root.theme.textSecondary
+                        }
                     }
                 }
 

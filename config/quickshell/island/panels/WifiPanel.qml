@@ -14,7 +14,7 @@ Item {
     property string pendingSsid: ""
     property bool passwordPromptOpen: false
 
-    readonly property int preferredWidth: 360
+    readonly property int preferredWidth: 390
     readonly property int preferredHeight: passwordPromptOpen ? 320 : 284
 
     onActiveChanged: {
@@ -35,22 +35,15 @@ Item {
             spacing: 8
 
             Text {
-                text: "Wi-Fi"
-                color: root.theme.textPrimary
-                font.family: root.motion.fontFamily
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
-
-            Text {
                 text: !root.system.wifiAvailable
-                    ? "Unavailable"
+                    ? "No Wi-Fi adapter"
                     : (root.system.wifiEnabled
                         ? (root.system.wifiSsid || "Disconnected")
-                        : "Off")
+                        : "Wi-Fi is off")
                 color: root.system.wifiSsid ? root.theme.primary : root.theme.textSecondary
                 font.family: root.motion.fontFamily
                 font.pixelSize: 11
+                verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -60,7 +53,7 @@ Item {
                 theme: root.theme
                 motion: root.motion
                 icon: "󰑐"
-                horizontalPadding: 7
+                horizontalPadding: 8
                 onClicked: root.system.refreshWifi(true)
             }
 
@@ -175,6 +168,7 @@ Item {
                         color: isActive ? root.theme.primary : root.theme.textSecondary
                         font.family: root.motion.fontFamily
                         font.pixelSize: 14
+                        verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
@@ -183,6 +177,7 @@ Item {
                         font.family: root.motion.fontFamily
                         font.pixelSize: 12
                         font.weight: isActive ? Font.DemiBold : Font.Normal
+                        verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -193,6 +188,7 @@ Item {
                         color: root.theme.textSecondary
                         font.family: root.motion.fontFamily
                         font.pixelSize: 11
+                        verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
@@ -200,6 +196,7 @@ Item {
                         color: isActive ? root.theme.primary : root.theme.textSecondary
                         font.family: root.motion.fontFamily
                         font.pixelSize: 10
+                        verticalAlignment: Text.AlignVCenter
                     }
                 }
 

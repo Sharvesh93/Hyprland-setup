@@ -53,6 +53,7 @@ DESIRED_PACKAGES=(
     hyprsunset
     xdg-desktop-portal-hyprland
     xdg-desktop-portal-gtk
+    xdg-utils
     quickshell
     matugen
     awww

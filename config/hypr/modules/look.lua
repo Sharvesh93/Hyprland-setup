@@ -1,4 +1,4 @@
--- Hyprland Look & Feel: Minimal, Liquid-Glass, Tight Gaps, Thin Borders
+-- Hyprland Look & Feel: Minimal Arch Liquid Glass Edition
 local ok, colors = pcall(require, "colors")
 if not ok or type(colors) ~= "table" then
 	colors = {
@@ -22,7 +22,7 @@ hl.config({
 	},
 
 	decoration = {
-		rounding = 10,
+		rounding = 12,
 		rounding_power = 2,
 
 		active_opacity = 0.98,
@@ -30,22 +30,22 @@ hl.config({
 
 		shadow = {
 			enabled = true,
-			range = 14,
+			range = 16,
 			render_power = 3,
-			color = "rgba(00000044)",
+			color = "rgba(0000004a)",
 		},
 
 		blur = {
 			enabled = true,
-			size = 5,
-			passes = 2,
+			size = 8,
+			passes = 3,
 			new_optimizations = true,
 			xray = false,
-			contrast = 1.0,
-			brightness = 0.85,
-			vibrancy = 0.22,
-			vibrancy_darkness = 0.25,
-			noise = 0.015,
+			contrast = 1.08,
+			brightness = 0.96,
+			vibrancy = 0.50,
+			vibrancy_darkness = 0.10,
+			noise = 0.010,
 			popups = true,
 			special = true,
 		},

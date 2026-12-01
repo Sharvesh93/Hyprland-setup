@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Minimal liquid-glass slider control for volume and brightness.
+// Minimal liquid-glass slider control for output volume, mic volume, and brightness.
 Rectangle {
     id: root
 
@@ -17,11 +17,26 @@ Rectangle {
     signal valueEdited(int nextValue)
     signal iconClicked()
 
-    implicitHeight: 40
+    implicitHeight: 42
     radius: motion.cardRadius
     color: theme.glassTile
     border.width: 1
     border.color: theme.glassBorder
+    clip: true
+
+    // Subtle glass top edge reflection
+    Rectangle {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: 1
+        height: 16
+        radius: Math.max(4, root.radius - 1)
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.12) }
+            GradientStop { position: 1.0; color: "transparent" }
+        }
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -30,10 +45,20 @@ Rectangle {
         spacing: 10
 
         Rectangle {
-            Layout.preferredWidth: 26
-            Layout.preferredHeight: 26
-            radius: 13
-            color: root.muted ? Qt.rgba(root.theme.error.r, root.theme.error.g, root.theme.error.b, 0.2) : root.theme.accentSoft
+            Layout.preferredWidth: 28
+            Layout.preferredHeight: 28
+            radius: 14
+            color: root.muted
+                ? Qt.rgba(root.theme.error.r, root.theme.error.g, root.theme.error.b, 0.24)
+                : (iconMouse.containsMouse ? Qt.rgba(root.theme.primary.r, root.theme.primary.g, root.theme.primary.b, 0.34) : root.theme.accentSoft)
+            border.width: 1
+            border.color: root.muted
+                ? Qt.rgba(root.theme.error.r, root.theme.error.g, root.theme.error.b, 0.45)
+                : (iconMouse.containsMouse ? root.theme.accentBorder : root.theme.glassBorder)
+
+            Behavior on color {
+                ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
+            }
 
             Text {
                 anchors.centerIn: parent
@@ -41,10 +66,14 @@ Rectangle {
                 color: root.muted ? root.theme.error : root.theme.primary
                 font.family: root.motion.fontFamily
                 font.pixelSize: 14
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignHCenter
             }
 
             MouseArea {
+                id: iconMouse
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.iconClicked()
             }
@@ -63,7 +92,7 @@ Rectangle {
                 width: parent.width
                 height: 6
                 radius: 3
-                color: Qt.rgba(1, 1, 1, 0.10)
+                color: Qt.rgba(1, 1, 1, 0.14)
 
                 Rectangle {
                     width: Math.max(6, parent.width * trackWrap.ratio)
@@ -95,8 +124,9 @@ Rectangle {
         }
 
         Text {
-            Layout.preferredWidth: 34
+            Layout.preferredWidth: 38
             horizontalAlignment: Text.AlignRight
+            verticalAlignment: Text.AlignVCenter
             text: root.muted ? "mute" : (root.value + "%")
             color: root.theme.textSecondary
             font.family: root.motion.fontFamily

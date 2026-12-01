@@ -134,6 +134,61 @@ EOF
     fi
 }
 
+suppress_duplicate_bars() {
+    # Disable Omarchy's full-width top bar cleanly via its built-in persistent
+    # `bar-off` toggle without removing Omarchy's other services/features.
+    if [[ -d /usr/share/omarchy ]] || command -v omarchy-toggle-bar >/dev/null 2>&1; then
+        local toggle_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles"
+        if [[ "$DRY_RUN" == true ]]; then
+            info "[dry-run] Would enable Omarchy bar-off flag ($toggle_dir/bar-off)"
+        else
+            mkdir -p "$toggle_dir"
+            : > "$toggle_dir/bar-off"
+            if command -v omarchy-shell >/dev/null 2>&1; then
+                omarchy-shell -q omarchy.bar syncHidden >/dev/null 2>&1 || true
+            fi
+            success "Suppressed Omarchy top bar persistently (bar-off)."
+        fi
+    fi
+
+    # Disable legacy Waybar user unit / running process if present
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-enabled waybar.service >/dev/null 2>&1; then
+        if [[ "$DRY_RUN" == true ]]; then
+            info "[dry-run] Would disable waybar.service user unit"
+        else
+            systemctl --user disable --now waybar.service >/dev/null 2>&1 || true
+            success "Disabled legacy waybar.service."
+        fi
+    fi
+    if [[ "$DRY_RUN" == false ]]; then
+        pkill -x waybar >/dev/null 2>&1 || true
+    fi
+
+    # In preserve mode (e.g. keeping Omarchy's ~/.config/hypr/hyprland.lua),
+    # ensure ~/.config/hypr/autostart.lua launches our QuickShell Dynamic Island.
+    local user_autostart="$TARGET_CONFIG/hypr/autostart.lua"
+    local begin_qs="-- >>> minimal-arch-quickshell >>>"
+    local end_qs="-- <<< minimal-arch-quickshell <<<"
+    if [[ "$MODE" == "preserve" && -f "$user_autostart" ]]; then
+        if grep -qF -- "$begin_qs" "$user_autostart"; then
+            info "Omarchy autostart.lua already includes Minimal Arch QuickShell hook."
+        elif [[ "$DRY_RUN" == true ]]; then
+            info "[dry-run] Would append Minimal Arch QuickShell hook to $user_autostart"
+        else
+            cat >> "$user_autostart" <<EOF
+
+$begin_qs
+hl.on("hyprland.start", function()
+  hl.exec_cmd("mkdir -p ~/.local/state/omarchy/toggles && touch ~/.local/state/omarchy/toggles/bar-off && (omarchy-shell -q omarchy.bar syncHidden >/dev/null 2>&1 || true)")
+  hl.exec_cmd("qs -n -p ~/.config/quickshell/shell.qml")
+end)
+$end_qs
+EOF
+            success "Added Minimal Arch QuickShell startup hook to $user_autostart"
+        fi
+    fi
+}
+
 log "Installing configurations (mode: $MODE)..."
 if [[ "$DRY_RUN" == false ]]; then
     mkdir -p "$TARGET_CONFIG" "$TARGET_CONFIG/matugen/generated" "$LOCAL_BIN" "$MINIMAL_STATE_DIR"
@@ -171,5 +226,7 @@ if [[ "$DRY_RUN" == false ]]; then
         fc-cache -f >/dev/null 2>&1 || true
     fi
 fi
+
+suppress_duplicate_bars
 
 success "Configuration installation completed."

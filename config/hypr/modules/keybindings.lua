@@ -1,54 +1,46 @@
 -- =========================================================================
 -- VARIABLES
 -- =========================================================================
-local terminal = "kitty"
-local fileManager = "nautilus"
 local mainMod = "SUPER"
+local launchApp = "~/.config/hypr/scripts/launch-app.sh"
+local screenshot = "~/.config/hypr/scripts/screenshot.sh"
 
 -- =========================================================================
 -- SYSTEM & SESSION
 -- =========================================================================
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
-hl.bind("SUPER + Escape", hl.dsp.exec_cmd("bash ~/.config/rofi/scripts/powermenu.sh"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("sh -c 'pidof hyprlock >/dev/null || hyprlock'"))
+hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd("bash ~/.config/rofi/scripts/powermenu.sh"))
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch exit"))
 
 -- =========================================================================
 -- QUICKSHELL DYNAMIC ISLAND & LAUNCHERS
 -- =========================================================================
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("rofi -show drun"))
-hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("swaync-client -t"))
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("qs ipc call island toggle themes"))
+hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("qs ipc call island toggle themes"))
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("qs ipc call island toggle wallpapers"))
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call island toggle settings"))
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc call island toggle wallpapers"))
-hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("qs ipc call wallpaper random"))
+hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("swaync-client -t"))
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("bash ~/.config/rofi/scripts/clipboard.sh"))
 
 -- =========================================================================
--- APPLICATIONS
+-- APPLICATIONS (Auto-detected via launch-app.sh)
 -- =========================================================================
-hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("zen-browser"))
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("code"))
-hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("hyprctl keyword monitor HDMI-A-1,preferred,auto,1,mirror,eDP-1"))
-hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("antigravity"))
+hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(launchApp .. " terminal"))
+hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd(launchApp .. " browser"))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(launchApp .. " files"))
 
 -- Screenshots
-hl.bind(
-	mainMod .. " + Print",
-	hl.dsp.exec_cmd("mkdir -p ~/Pictures/Screenshots && grim ~/Pictures/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png")
-)
-hl.bind(
-	mainMod .. " + S",
-	hl.dsp.exec_cmd(
-		'mkdir -p ~/Pictures/Screenshots && FILE=~/Pictures/Screenshots/$(date "+%Y-%m-%d_%H-%M-%S").png && grim -g "$(slurp -d)" "$FILE" && wl-copy < "$FILE"'
-	)
-)
+hl.bind("Print", hl.dsp.exec_cmd(screenshot .. " area"))
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(screenshot .. " area"))
+hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd(screenshot .. " full"))
+
+-- Display mirror helper
+hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("hyprctl keyword monitor HDMI-A-1,preferred,auto,1,mirror,eDP-1"))
 
 -- =========================================================================
 -- WINDOW MANAGEMENT
 -- =========================================================================
-hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+hl.bind(mainMod .. " + W", hl.dsp.window.close())
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen())

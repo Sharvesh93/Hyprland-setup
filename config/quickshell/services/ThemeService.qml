@@ -12,7 +12,9 @@ Scope {
     readonly property string stateHome: Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")
     readonly property string colorsPath: configHome + "/quickshell/themes/colors.json"
     readonly property string activeThemePath: stateHome + "/minimal-arch/active-theme"
-    readonly property string themeCtlBin: home + "/.local/bin/theme-ctl"
+    readonly property string repoThemeCtl: Qt.resolvedUrl("../../../scripts/theme-ctl.sh").toString().replace(/^file:\/\//, "")
+
+    property string themeCtlBin: ""
 
     // Base palette tokens (Horizon fallback until colors.json loads).
     property color background: "#0c0b0c"
@@ -23,7 +25,7 @@ Scope {
     property color surfaceHighest: "#312c31"
     property color primary: "#b59790"
     property color primaryContainer: "#473734"
-    property color textonPrimary: "#140f0e"
+    property color textOnPrimary: "#140f0e"
     property color secondary: "#a5a0b6"
     property color tertiary: "#87a9b0"
     property color textPrimary: "#f3f1f0"
@@ -32,17 +34,21 @@ Scope {
     property color outlineVariant: "#453e3d"
     property color error: "#c38b7b"
 
-    // Liquid-glass derived material tokens.
-    readonly property color glassBg: Qt.rgba(surface.r, surface.g, surface.b, 0.72)
-    readonly property color glassElevated: Qt.rgba(surfaceContainer.r, surfaceContainer.g, surfaceContainer.b, 0.80)
-    readonly property color glassTile: Qt.rgba(surfaceHigh.r, surfaceHigh.g, surfaceHigh.b, 0.56)
-    readonly property color glassTileHover: Qt.rgba(surfaceHighest.r, surfaceHighest.g, surfaceHighest.b, 0.72)
-    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.12)
-    readonly property color glassHighlight: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color accentSoft: Qt.rgba(primary.r, primary.g, primary.b, 0.22)
-    readonly property color accentBorder: Qt.rgba(primary.r, primary.g, primary.b, 0.58)
-    readonly property color success: "#87b093"
-    readonly property color warning: "#d8a657"
+    // Liquid-glass layered material tokens (paired with Hyprland backdrop blur).
+    readonly property color glassBg: Qt.rgba(surface.r, surface.g, surface.b, 0.30)
+    readonly property color glassElevated: Qt.rgba(surface.r, surface.g, surface.b, 0.42)
+    readonly property color glassDepthTint: Qt.rgba(background.r, background.g, background.b, 0.22)
+    readonly property color glassTile: Qt.rgba(surfaceHigh.r, surfaceHigh.g, surfaceHigh.b, 0.26)
+    readonly property color glassTileHover: Qt.rgba(surfaceHighest.r, surfaceHighest.g, surfaceHighest.b, 0.40)
+    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.20)
+    readonly property color glassRimBright: Qt.rgba(1, 1, 1, 0.44)
+    readonly property color glassRimSoft: Qt.rgba(1, 1, 1, 0.10)
+    readonly property color glassHighlight: Qt.rgba(1, 1, 1, 0.12)
+    readonly property color glassShadow: Qt.rgba(0, 0, 0, 0.42)
+    readonly property color accentSoft: Qt.rgba(primary.r, primary.g, primary.b, 0.24)
+    readonly property color accentBorder: Qt.rgba(primary.r, primary.g, primary.b, 0.65)
+    readonly property color success: tertiary
+    readonly property color warning: secondary
 
     property string activeThemeId: "horizon"
     property string currentWallpaper: ""
@@ -67,7 +73,7 @@ Scope {
             if (c.surface_container_highest) root.surfaceHighest = c.surface_container_highest
             if (c.primary) root.primary = c.primary
             if (c.primary_container) root.primaryContainer = c.primary_container
-            if (c.on_primary) root.textonPrimary = c.on_primary
+            if (c.on_primary) root.textOnPrimary = c.on_primary
             if (c.secondary) root.secondary = c.secondary
             if (c.tertiary) root.tertiary = c.tertiary
             if (c.text) root.textPrimary = c.text
@@ -80,8 +86,11 @@ Scope {
         }
     }
 
-    function shellQuote(value) {
-        return "'" + String(value).replace(/'/g, "'\\''") + "'"
+    function ensureCtl() {
+        if (root.themeCtlBin !== "") return true
+        resolveBinProc.running = false
+        resolveBinProc.running = true
+        return false
     }
 
     function refreshColors() {
@@ -91,17 +100,21 @@ Scope {
     }
 
     function loadThemes() {
+        if (!ensureCtl()) return
+        listThemesProc.command = [root.themeCtlBin, "list", "--json"]
         listThemesProc.running = false
         listThemesProc.running = true
     }
 
     function loadWallpapers() {
+        if (!ensureCtl()) return
+        listWallpapersProc.command = [root.themeCtlBin, "wallpapers-json"]
         listWallpapersProc.running = false
         listWallpapersProc.running = true
     }
 
     function applyTheme(themeId) {
-        if (!themeId || root.busy) return
+        if (!themeId || root.busy || !ensureCtl()) return
         root.lastError = ""
         root.busy = true
         applyProc.kind = "theme"
@@ -112,7 +125,7 @@ Scope {
     }
 
     function applyWallpaper(path) {
-        if (!path || root.busy) return
+        if (!path || root.busy || !ensureCtl()) return
         root.lastError = ""
         root.busy = true
         applyProc.kind = "wallpaper"
@@ -123,12 +136,12 @@ Scope {
     }
 
     function applyRandomWallpaper() {
-        if (root.busy) return
+        if (root.busy || !ensureCtl()) return
         root.lastError = ""
         root.busy = true
         applyProc.kind = "wallpaper"
         applyProc.targetId = ""
-        applyProc.command = [root.home + "/.local/bin/wallpaper.sh", "random"]
+        applyProc.command = [root.themeCtlBin, "random-wallpaper"]
         applyProc.running = false
         applyProc.running = true
     }
@@ -160,8 +173,35 @@ Scope {
     }
 
     Process {
+        id: resolveBinProc
+        command: [
+            "sh", "-c",
+            "for cand in \"$HOME/.local/bin/theme-ctl\" \"$(command -v theme-ctl 2>/dev/null || true)\" \"$1\" \"$HOME/Hyprland-setup/scripts/theme-ctl.sh\"; do " +
+            "[ -n \"$cand\" ] && [ -x \"$cand\" ] && { printf '%s\\n' \"$cand\"; exit 0; }; done; exit 1",
+            "resolve-theme-ctl",
+            root.repoThemeCtl
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const resolved = this.text.trim()
+                if (resolved) {
+                    root.themeCtlBin = resolved
+                    root.lastError = ""
+                }
+            }
+        }
+        onExited: function(code) {
+            if (code === 0 && root.themeCtlBin !== "") {
+                root.loadThemes()
+                root.loadWallpapers()
+            } else {
+                root.lastError = "theme-ctl executable not found (run ./install.sh --only-configs)"
+            }
+        }
+    }
+
+    Process {
         id: listThemesProc
-        command: [root.themeCtlBin, "list", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -175,7 +215,6 @@ Scope {
 
     Process {
         id: listWallpapersProc
-        command: [root.themeCtlBin, "wallpapers-json"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -217,7 +256,6 @@ Scope {
     }
 
     Component.onCompleted: {
-        loadThemes()
-        loadWallpapers()
+        resolveBinProc.running = true
     }
 }
