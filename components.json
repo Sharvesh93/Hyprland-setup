@@ -1,0 +1,278 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "hyprland",
+      "name": "Hyprland configuration",
+      "description": "Compositor modules, keybindings, animations, look & feel, and helper scripts",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/hypr/hyprland.lua",
+        "config/hypr/colors.conf",
+        "config/hypr/colors.lua",
+        "config/hypr/modules",
+        "config/hypr/scripts",
+        "config/fastfetch"
+      ],
+      "targets": [
+        "~/.config/hypr/hyprland.lua",
+        "~/.config/hypr/colors.conf",
+        "~/.config/hypr/colors.lua",
+        "~/.config/hypr/colors.json",
+        "~/.config/hypr/themes",
+        "~/.config/hypr/modules",
+        "~/.config/hypr/scripts",
+        "~/.config/fastfetch"
+      ],
+      "marked_blocks": [
+        {
+          "file": "~/.config/hypr/autostart.lua",
+          "begin": "-- >>> minimal-arch-quickshell >>>",
+          "end": "-- <<< minimal-arch-quickshell <<<"
+        },
+        {
+          "file": "~/.config/hypr/looknfeel.lua",
+          "begin": "-- >>> minimal-arch-glass >>>",
+          "end": "-- <<< minimal-arch-glass <<<"
+        }
+      ],
+      "packages": [
+        "hyprland",
+        "hyprpolkitagent",
+        "xdg-desktop-portal-hyprland",
+        "xdg-desktop-portal-gtk",
+        "xdg-utils",
+        "grim",
+        "slurp",
+        "brightnessctl",
+        "playerctl",
+        "pipewire",
+        "pipewire-pulse",
+        "pipewire-alsa",
+        "wireplumber",
+        "networkmanager",
+        "nm-connection-editor",
+        "bluez",
+        "bluez-utils",
+        "blueman",
+        "power-profiles-daemon"
+      ],
+      "services": [
+        "NetworkManager.service",
+        "bluetooth.service",
+        "power-profiles-daemon.service"
+      ]
+    },
+    {
+      "id": "quickshell",
+      "name": "QuickShell",
+      "description": "Centered Dynamic Island floating bar, Control Center, theme & wallpaper pickers",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/quickshell"
+      ],
+      "targets": [
+        "~/.config/quickshell"
+      ],
+      "marked_blocks": [
+        {
+          "file": "~/.config/hypr/autostart.lua",
+          "begin": "-- >>> minimal-arch-quickshell >>>",
+          "end": "-- <<< minimal-arch-quickshell <<<"
+        },
+        {
+          "file": "~/.config/hypr/looknfeel.lua",
+          "begin": "-- >>> minimal-arch-glass >>>",
+          "end": "-- <<< minimal-arch-glass <<<"
+        }
+      ],
+      "packages": [
+        "quickshell",
+        "qt5-wayland",
+        "qt6-wayland"
+      ],
+      "services": []
+    },
+    {
+      "id": "rofi",
+      "name": "Rofi",
+      "description": "Application launcher, clipboard picker, and power menu",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/rofi"
+      ],
+      "targets": [
+        "~/.config/rofi"
+      ],
+      "packages": [
+        "rofi",
+        "wl-clipboard",
+        "cliphist"
+      ],
+      "services": []
+    },
+    {
+      "id": "kitty",
+      "name": "Kitty",
+      "description": "Hardware-accelerated translucent terminal emulator",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/kitty"
+      ],
+      "targets": [
+        "~/.config/kitty"
+      ],
+      "packages": [
+        "kitty"
+      ],
+      "services": []
+    },
+    {
+      "id": "swaync",
+      "name": "SwayNC",
+      "description": "Liquid-glass notification center and alerts",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/swaync"
+      ],
+      "targets": [
+        "~/.config/swaync"
+      ],
+      "packages": [
+        "swaync",
+        "libnotify"
+      ],
+      "services": []
+    },
+    {
+      "id": "zsh",
+      "name": "Zsh",
+      "description": "Lightweight Zsh configuration with completions and prompt integration",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/zsh"
+      ],
+      "targets": [
+        "~/.config/zsh"
+      ],
+      "marked_blocks": [
+        {
+          "file": "~/.zshrc",
+          "begin": "# >>> minimal-arch-zsh >>>",
+          "end": "# <<< minimal-arch-zsh <<<"
+        }
+      ],
+      "packages": [
+        "zsh",
+        "zsh-autosuggestions",
+        "zsh-syntax-highlighting",
+        "eza",
+        "fzf",
+        "fd",
+        "zoxide"
+      ],
+      "services": []
+    },
+    {
+      "id": "neovim",
+      "name": "Neovim",
+      "description": "LazyVim development environment with LSP, formatting, and theme sync",
+      "default_enabled": false,
+      "repo_paths": [
+        "config/nvim"
+      ],
+      "targets": [
+        "~/.config/nvim"
+      ],
+      "packages": [
+        "neovim",
+        "ripgrep",
+        "lazygit",
+        "tree-sitter-cli",
+        "nodejs",
+        "npm",
+        "unzip",
+        "curl",
+        "stylua",
+        "shfmt",
+        "shellcheck"
+      ],
+      "services": []
+    },
+    {
+      "id": "lock_idle",
+      "name": "Hyprlock and Hypridle",
+      "description": "Lock screen layout and automatic idle/suspend manager",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/hypr/hyprlock.conf",
+        "config/hypr/hypridle.conf"
+      ],
+      "targets": [
+        "~/.config/hypr/hyprlock.conf",
+        "~/.config/hypr/hypridle.conf"
+      ],
+      "packages": [
+        "hyprlock",
+        "hypridle",
+        "hyprsunset"
+      ],
+      "services": []
+    },
+    {
+      "id": "themes",
+      "name": "Theme resources",
+      "description": "Matugen templates, color presets, theme-ctl scripts, and curated wallpapers",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/matugen",
+        "config/themes",
+        "Wallpapers",
+        "scripts/theme-ctl.sh",
+        "scripts/wallpaper.sh"
+      ],
+      "targets": [
+        "~/.config/matugen",
+        "~/.config/themes",
+        "~/.local/bin/theme-ctl",
+        "~/.local/bin/wallpaper.sh"
+      ],
+      "packages": [
+        "matugen",
+        "awww",
+        "jq",
+        "python"
+      ],
+      "services": []
+    },
+    {
+      "id": "gtk_fonts",
+      "name": "GTK and fonts",
+      "description": "GTK 3/4 dark styling and UI/monospace Fontconfig defaults",
+      "default_enabled": true,
+      "repo_paths": [
+        "config/gtk-3.0",
+        "config/gtk-4.0",
+        "config/fontconfig"
+      ],
+      "targets": [
+        "~/.config/gtk-3.0",
+        "~/.config/gtk-4.0",
+        "~/.config/fontconfig"
+      ],
+      "packages": [
+        "nautilus",
+        "nwg-look",
+        "adwaita-icon-theme",
+        "adwaita-cursors",
+        "gnome-themes-extra",
+        "inter-font",
+        "ttf-jetbrains-mono-nerd",
+        "noto-fonts",
+        "noto-fonts-emoji",
+        "base-devel"
+      ],
+      "services": []
+    }
+  ]
+}

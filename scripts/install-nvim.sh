@@ -92,6 +92,9 @@ info "Existing ~/.config/nvim state : $EXISTING_KIND"
 
 if [[ "$EXISTING_KIND" == "repo-up-to-date" ]]; then
     info "~/.config/nvim is already up to date; nothing to change."
+    if [[ "$DRY_RUN" == false && -x "$SCRIPT_DIR/scripts/manifest.sh" ]]; then
+        "$SCRIPT_DIR/scripts/manifest.sh" record-component "neovim" "replace" >/dev/null 2>&1 || true
+    fi
     exit 0
 fi
 
@@ -153,6 +156,10 @@ case "$ACTION" in
         error "Invalid --mode for install-nvim.sh: $ACTION"
         ;;
 esac
+
+if [[ "$DRY_RUN" == false && -x "$SCRIPT_DIR/scripts/manifest.sh" ]]; then
+    "$SCRIPT_DIR/scripts/manifest.sh" record-component "neovim" "$ACTION" >/dev/null 2>&1 || true
+fi
 
 if [[ "$SYNC_PLUGINS" == true && "$DRY_RUN" == false ]] && command -v nvim >/dev/null 2>&1; then
     log "Syncing LazyVim plugins headlessly..."

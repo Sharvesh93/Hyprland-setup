@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scenario-aware, idempotent configuration installer for Minimal Arch.
+# Scenario-aware, idempotent, component-tracked configuration installer for Minimal Arch.
 
 set -Eeuo pipefail
 
@@ -10,16 +10,20 @@ source "$SCRIPT_DIR/scripts/lib.sh"
 SOURCE_CONFIG="$SCRIPT_DIR/config"
 TARGET_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 LOCAL_BIN="${HOME}/.local/bin"
+REGISTRY_PATH="$SCRIPT_DIR/components.json"
+MANIFEST_CTL="$SCRIPT_DIR/scripts/manifest.sh"
 
 MODE="replace" # replace | preserve
 WITH_NVIM=false
 DRY_RUN=false
+FILTER_COMPONENTS=""
 
 while (( $# > 0 )); do
     case "$1" in
         --mode) MODE="$2"; shift 2 ;;
         --with-nvim) WITH_NVIM=true; shift ;;
         --dry-run) DRY_RUN=true; shift ;;
+        --components) FILTER_COMPONENTS="$2"; shift 2 ;;
         *) error "Unknown option for install-configs.sh: $1" ;;
     esac
 done
@@ -27,22 +31,13 @@ done
 [[ -d "$SOURCE_CONFIG" ]] || error "Source config directory not found: $SOURCE_CONFIG"
 [[ "$MODE" == "replace" || "$MODE" == "preserve" ]] || error "Invalid mode '$MODE' (expected replace or preserve)."
 
-CORE_COMPONENTS=(
-    hypr
-    quickshell
-    matugen
-    rofi
-    kitty
-    swaync
-    zsh
-    themes
-    gtk-3.0
-    gtk-4.0
-    fontconfig
-    fastfetch
-)
+want_component() {
+    local cid="$1"
+    [[ -z "$FILTER_COMPONENTS" ]] && return 0
+    [[ ",$FILTER_COMPONENTS," == *",$cid,"* ]]
+}
 
-install_component() {
+install_component_dir() {
     local comp="$1"
     local src="$SOURCE_CONFIG/$comp"
     local dst="$TARGET_CONFIG/$comp"
@@ -66,7 +61,6 @@ install_component() {
         fi
 
         if [[ "$MODE" == "preserve" ]]; then
-            # Copy only missing files into existing directory, never overwriting user files
             if [[ "$DRY_RUN" == true ]]; then
                 info "[dry-run] Would merge missing files into ~/.config/$comp (preserving existing files)"
             else
@@ -86,6 +80,24 @@ install_component() {
     mkdir -p "$dst"
     cp -a "$src/." "$dst/"
     success "Installed ~/.config/$comp"
+}
+
+install_lock_idle_files() {
+    mkdir -p "$TARGET_CONFIG/hypr"
+    local f
+    for f in hyprlock.conf hypridle.conf; do
+        local src="$SOURCE_CONFIG/hypr/$f"
+        local dst="$TARGET_CONFIG/hypr/$f"
+        [[ -f "$src" ]] || continue
+        if [[ -f "$dst" && "$MODE" == "preserve" ]]; then
+            info "Preserving existing ~/.config/hypr/$f"
+        elif [[ "$DRY_RUN" == true ]]; then
+            info "[dry-run] Would install ~/.config/hypr/$f"
+        else
+            cp -a "$src" "$dst"
+            success "Installed ~/.config/hypr/$f"
+        fi
+    done
 }
 
 install_zshrc() {
@@ -154,8 +166,6 @@ append_marked_block() {
 }
 
 suppress_duplicate_bars() {
-    # Disable Omarchy's full-width top bar cleanly via its built-in persistent
-    # `bar-off` toggle without removing Omarchy's other services/features.
     if [[ -d /usr/share/omarchy ]] || command -v omarchy-toggle-bar >/dev/null 2>&1; then
         local toggle_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles"
         if [[ "$DRY_RUN" == true ]]; then
@@ -170,7 +180,6 @@ suppress_duplicate_bars() {
         fi
     fi
 
-    # Disable legacy Waybar user unit / running process if present
     if command -v systemctl >/dev/null 2>&1 && systemctl --user is-enabled waybar.service >/dev/null 2>&1; then
         if [[ "$DRY_RUN" == true ]]; then
             info "[dry-run] Would disable waybar.service user unit"
@@ -183,8 +192,6 @@ suppress_duplicate_bars() {
         pkill -x waybar >/dev/null 2>&1 || true
     fi
 
-    # In preserve mode (keeping Omarchy's ~/.config/hypr/hyprland.lua), ensure
-    # QuickShell starts at login and minimal-island gets the Hyprland Lua blur rule.
     append_marked_block \
         "$TARGET_CONFIG/hypr/autostart.lua" \
         "-- >>> minimal-arch-quickshell >>>" \
@@ -212,44 +219,126 @@ hl.layer_rule({
 -- <<< minimal-arch-glass <<<'
 }
 
+record_comp() {
+    local cid="$1"
+    if [[ "$DRY_RUN" == false && -x "$MANIFEST_CTL" ]]; then
+        "$MANIFEST_CTL" record-component "$cid" "$MODE" >/dev/null 2>&1 || true
+    fi
+}
+
 log "Installing configurations (mode: $MODE)..."
 if [[ "$DRY_RUN" == false ]]; then
     mkdir -p "$TARGET_CONFIG" "$TARGET_CONFIG/matugen/generated" "$LOCAL_BIN" "$MINIMAL_STATE_DIR"
+    [[ -x "$MANIFEST_CTL" ]] && "$MANIFEST_CTL" init --mode "$MODE" >/dev/null 2>&1 || true
 fi
 
-for comp in "${CORE_COMPONENTS[@]}"; do
-    install_component "$comp"
-done
-
-install_zshrc
-
-# Install CLI helpers to ~/.local/bin
-if [[ "$DRY_RUN" == true ]]; then
-    info "[dry-run] Would install theme-ctl and wallpaper.sh to $LOCAL_BIN"
-else
-    install -Dm755 "$SCRIPT_DIR/scripts/theme-ctl.sh" "$LOCAL_BIN/theme-ctl"
-    install -Dm755 "$SCRIPT_DIR/scripts/wallpaper.sh" "$LOCAL_BIN/wallpaper.sh"
-    success "Installed theme-ctl and wallpaper.sh to $LOCAL_BIN"
+if want_component "hyprland"; then
+    install_component_dir "hypr"
+    install_component_dir "fastfetch"
+    record_comp "hyprland"
 fi
 
-# Maintain ~/.config/hypr/themes symlink cleanly
-THEME_LINK="$TARGET_CONFIG/hypr/themes"
-if [[ "$DRY_RUN" == false ]]; then
-    if [[ -L "$THEME_LINK" && "$(readlink -- "$THEME_LINK" || true)" == "$TARGET_CONFIG/matugen/generated" ]]; then
-        info "Hyprland themes symlink already configured."
+if want_component "lock_idle"; then
+    if ! want_component "hyprland"; then
+        install_lock_idle_files
+    fi
+    record_comp "lock_idle"
+fi
+
+if want_component "quickshell"; then
+    install_component_dir "quickshell"
+    record_comp "quickshell"
+fi
+
+if want_component "rofi"; then
+    install_component_dir "rofi"
+    record_comp "rofi"
+fi
+
+if want_component "kitty"; then
+    install_component_dir "kitty"
+    record_comp "kitty"
+fi
+
+if want_component "swaync"; then
+    install_component_dir "swaync"
+    record_comp "swaync"
+fi
+
+if want_component "zsh"; then
+    install_component_dir "zsh"
+    install_zshrc
+    record_comp "zsh"
+fi
+
+if want_component "gtk_fonts"; then
+    install_component_dir "gtk-3.0"
+    install_component_dir "gtk-4.0"
+    install_component_dir "fontconfig"
+    record_comp "gtk_fonts"
+fi
+
+if want_component "themes"; then
+    install_component_dir "matugen"
+    install_component_dir "themes"
+    if [[ "$DRY_RUN" == true ]]; then
+        info "[dry-run] Would install theme-ctl and wallpaper.sh to $LOCAL_BIN"
     else
-        ln -sfn "$TARGET_CONFIG/matugen/generated" "$THEME_LINK"
-        success "Configured Hyprland themes symlink."
+        install -Dm755 "$SCRIPT_DIR/scripts/theme-ctl.sh" "$LOCAL_BIN/theme-ctl"
+        install -Dm755 "$SCRIPT_DIR/scripts/wallpaper.sh" "$LOCAL_BIN/wallpaper.sh"
+        success "Installed theme-ctl and wallpaper.sh to $LOCAL_BIN"
+    fi
+    record_comp "themes"
+fi
+
+# Dynamically install any newly added components declared in components.json
+if [[ -f "$REGISTRY_PATH" ]] && command -v python3 >/dev/null 2>&1; then
+    while IFS=$'\t' read -r cid cfg_sub; do
+        [[ -n "$cid" && -n "$cfg_sub" ]] || continue
+        want_component "$cid" || continue
+        install_component_dir "$cfg_sub"
+        record_comp "$cid"
+    done < <(
+        python3 - "$REGISTRY_PATH" <<'PY'
+import json, sys
+known = {"hyprland","quickshell","rofi","kitty","swaync","zsh","neovim","lock_idle","themes","gtk_fonts"}
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    for c in json.load(f).get("components", []):
+        cid = c.get("id", "")
+        if not cid or cid in known:
+            continue
+        for rp in c.get("repo_paths", []):
+            if rp.startswith("config/"):
+                sub = rp.split("/", 2)[1]
+                print(f"{cid}\t{sub}")
+PY
+    )
+fi
+
+if [[ "$DRY_RUN" == false ]]; then
+    if want_component "hyprland" || want_component "themes"; then
+        THEME_LINK="$TARGET_CONFIG/hypr/themes"
+        if [[ -d "$TARGET_CONFIG/hypr" ]]; then
+            if [[ -L "$THEME_LINK" && "$(readlink -- "$THEME_LINK" || true)" == "$TARGET_CONFIG/matugen/generated" ]]; then
+                info "Hyprland themes symlink already configured."
+            else
+                ln -sfn "$TARGET_CONFIG/matugen/generated" "$THEME_LINK"
+                success "Configured Hyprland themes symlink."
+            fi
+        fi
     fi
 
-    find "$TARGET_CONFIG/rofi" "$TARGET_CONFIG/hypr" -type f -name '*.sh' \
-        -exec chmod +x {} + 2>/dev/null || true
+    for d in "$TARGET_CONFIG/rofi" "$TARGET_CONFIG/hypr"; do
+        [[ -d "$d" ]] && find "$d" -type f -name '*.sh' -exec chmod +x {} + 2>/dev/null || true
+    done
 
-    if command -v fc-cache >/dev/null 2>&1; then
+    if want_component "gtk_fonts" && command -v fc-cache >/dev/null 2>&1; then
         fc-cache -f >/dev/null 2>&1 || true
     fi
 fi
 
-suppress_duplicate_bars
+if want_component "quickshell" || want_component "hyprland"; then
+    suppress_duplicate_bars
+fi
 
 success "Configuration installation completed."

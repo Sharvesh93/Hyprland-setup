@@ -17,6 +17,7 @@ SOURCE_CONFIG="$SCRIPT_DIR/config"
 WITH_NVIM=false
 DRY_RUN=false
 RESTORE_DIR=""
+REASON="install"
 
 while (( $# > 0 )); do
     case "$1" in
@@ -24,6 +25,7 @@ while (( $# > 0 )); do
         --with-nvim) WITH_NVIM=true; shift ;;
         --dry-run) DRY_RUN=true; shift ;;
         --restore) RESTORE_DIR="$2"; shift 2 ;;
+        --reason) REASON="$2"; shift 2 ;;
         *) error "Unknown backup option: $1" ;;
     esac
 done
@@ -159,9 +161,17 @@ backup_home_file() {
     local dst="$HOME/$rel"
     [[ -f "$dst" ]] || return 0
 
-    if [[ "$rel" == ".zshrc" ]] && grep -qF "# >>> minimal-arch-zsh >>>" "$dst" && [[ "$(wc -l < "$dst")" -le 5 ]]; then
-        info "~/.zshrc is already managed and unchanged; skipping backup."
-        return 0
+    if [[ "$rel" == ".zshrc" ]] && grep -qF "# >>> minimal-arch-zsh >>>" "$dst"; then
+        if [[ "$(wc -l < "$dst")" -le 5 ]]; then
+            info "~/.zshrc is already managed and unchanged; skipping backup."
+            return 0
+        fi
+        local last_bak=""
+        [[ -r "$MINIMAL_STATE_DIR/last-backup" ]] && last_bak="$(<"$MINIMAL_STATE_DIR/last-backup")"
+        if [[ -n "$last_bak" && -f "$last_bak/$rel" ]] && cmp -s "$dst" "$last_bak/$rel"; then
+            info "~/.zshrc is unchanged since previous backup; skipping duplicate backup."
+            return 0
+        fi
     fi
 
     ensure_backup_dir
@@ -188,7 +198,11 @@ if [[ "$FOUND" == true ]]; then
         info "[dry-run] Backup would be stored at: $BACKUP_DIR"
     else
         success "Backup saved to: $BACKUP_DIR"
+        mkdir -p "$MINIMAL_STATE_DIR"
         printf '%s\n' "$BACKUP_DIR" > "$MINIMAL_STATE_DIR/last-backup" 2>/dev/null || true
+        if [[ -x "$SCRIPT_DIR/scripts/manifest.sh" ]]; then
+            "$SCRIPT_DIR/scripts/manifest.sh" record-backup "$BACKUP_DIR" "$REASON" >/dev/null 2>&1 || true
+        fi
     fi
 else
     info "No conflicting changes detected; no backup required."
