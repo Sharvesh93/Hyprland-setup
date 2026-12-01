@@ -9,13 +9,14 @@ hl.config({
 	},
 })
 
--- Dynamic Island: QML handles morph animations; Hyprland applies full backdrop blur
--- with low ignore_alpha so translucent liquid-glass layers transmit background color.
+-- Dynamic Island: QML handles morph animations; Hyprland applies backdrop blur
+-- per-pixel with ignore_alpha = 0.14 so transparent areas and subtle outer shadow rings
+-- (<= 0.12 alpha) remain unblurred while the liquid-glass pill blurs along rounded edges.
 hl.layer_rule({
 	name = "minimal-island-glass",
 	match = { namespace = "^minimal-island$" },
 	blur = true,
-	ignore_alpha = 0.08,
+	ignore_alpha = 0.14,
 	no_anim = true,
 	animation = "none",
 })
@@ -25,7 +26,7 @@ hl.layer_rule({
 	name = "quickshell-blur",
 	match = { namespace = "^quickshell$" },
 	blur = true,
-	ignore_alpha = 0.08,
+	ignore_alpha = 0.14,
 })
 
 -- Rofi launcher liquid-glass layer

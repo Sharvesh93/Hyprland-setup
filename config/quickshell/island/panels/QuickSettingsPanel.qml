@@ -23,13 +23,13 @@ Item {
         (system.hasPowerProfiles ? 1 : 0)
     readonly property int toggleRows: Math.ceil(toggleCount / 2)
 
-    readonly property int preferredWidth: 400
+    readonly property int preferredWidth: 404
     readonly property int preferredHeight: {
-        let h = 44 // action bar + spacing
+        let h = 42 // action bar + spacing
         if (system.hasAudioSink) h += 50
         if (system.hasMic) h += 50
         if (system.hasBacklight) h += 50
-        if (toggleRows > 0) h += toggleRows * 60
+        if (toggleRows > 0) h += toggleRows * 62
         return Math.max(180, h)
     }
 
@@ -164,8 +164,9 @@ Item {
                 Layout.fillWidth: true
                 theme: root.theme
                 motion: root.motion
+                neutralChrome: true
                 icon: "󰄀"
-                label: "Shot"
+                label: "Screenshot"
                 onClicked: {
                     root.dismiss()
                     root.system.takeScreenshot()
@@ -176,6 +177,7 @@ Item {
                 Layout.fillWidth: true
                 theme: root.theme
                 motion: root.motion
+                neutralChrome: true
                 icon: "󰌾"
                 label: "Lock"
                 onClicked: {
@@ -188,9 +190,9 @@ Item {
                 Layout.fillWidth: true
                 theme: root.theme
                 motion: root.motion
+                neutralChrome: true
                 icon: "⏻"
                 label: "Power"
-                accentColor: root.theme.error
                 onClicked: {
                     root.dismiss()
                     root.system.launchPowerMenu()

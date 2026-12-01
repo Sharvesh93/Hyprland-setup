@@ -80,19 +80,21 @@ Item {
             }
 
             Rectangle {
-                Layout.preferredWidth: 92
+                Layout.preferredWidth: 96
                 Layout.preferredHeight: 32
                 radius: root.motion.controlRadius
-                color: randMouse.containsMouse ? root.theme.accentSoft : root.theme.glassTile
+                color: randMouse.pressed
+                    ? root.theme.glassTilePressed
+                    : (randMouse.containsMouse ? root.theme.glassTileHover : root.theme.glassTile)
                 border.width: 1
-                border.color: randMouse.containsMouse ? root.theme.accentBorder : root.theme.glassBorder
+                border.color: randMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.14)
 
                 Text {
                     anchors.centerIn: parent
                     text: "⤨ Random"
-                    color: root.theme.primary
+                    color: randMouse.containsMouse ? "#ffffff" : root.theme.textPrimary
                     font.family: root.motion.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.weight: Font.Medium
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -135,7 +137,7 @@ Item {
                     border.width: isCurrent ? 1.5 : 1
                     border.color: isCurrent
                         ? root.theme.primary
-                        : (hovered ? Qt.rgba(root.theme.primary.r, root.theme.primary.g, root.theme.primary.b, 0.45) : root.theme.glassBorder)
+                        : (hovered ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(1, 1, 1, 0.14))
 
                     Behavior on border.color {
                         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
@@ -185,7 +187,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "✓"
-                            color: root.theme.textOnPrimary
+                            color: "#ffffff"
                             font.pixelSize: 10
                             font.bold: true
                             verticalAlignment: Text.AlignVCenter

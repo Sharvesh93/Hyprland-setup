@@ -134,6 +134,25 @@ EOF
     fi
 }
 
+append_marked_block() {
+    local target_file="$1"
+    local begin_marker="$2"
+    local description="$3"
+    local block_content="$4"
+
+    if [[ "$MODE" != "preserve" || ! -f "$target_file" ]]; then
+        return 0
+    fi
+    if grep -qF -- "$begin_marker" "$target_file"; then
+        info "$(basename "$target_file") already includes $description."
+    elif [[ "$DRY_RUN" == true ]]; then
+        info "[dry-run] Would append $description to $target_file"
+    else
+        printf '\n%s\n' "$block_content" >> "$target_file"
+        success "Added $description to $target_file"
+    fi
+}
+
 suppress_duplicate_bars() {
     # Disable Omarchy's full-width top bar cleanly via its built-in persistent
     # `bar-off` toggle without removing Omarchy's other services/features.
@@ -164,29 +183,33 @@ suppress_duplicate_bars() {
         pkill -x waybar >/dev/null 2>&1 || true
     fi
 
-    # In preserve mode (e.g. keeping Omarchy's ~/.config/hypr/hyprland.lua),
-    # ensure ~/.config/hypr/autostart.lua launches our QuickShell Dynamic Island.
-    local user_autostart="$TARGET_CONFIG/hypr/autostart.lua"
-    local begin_qs="-- >>> minimal-arch-quickshell >>>"
-    local end_qs="-- <<< minimal-arch-quickshell <<<"
-    if [[ "$MODE" == "preserve" && -f "$user_autostart" ]]; then
-        if grep -qF -- "$begin_qs" "$user_autostart"; then
-            info "Omarchy autostart.lua already includes Minimal Arch QuickShell hook."
-        elif [[ "$DRY_RUN" == true ]]; then
-            info "[dry-run] Would append Minimal Arch QuickShell hook to $user_autostart"
-        else
-            cat >> "$user_autostart" <<EOF
-
-$begin_qs
+    # In preserve mode (keeping Omarchy's ~/.config/hypr/hyprland.lua), ensure
+    # QuickShell starts at login and minimal-island gets the Hyprland Lua blur rule.
+    append_marked_block \
+        "$TARGET_CONFIG/hypr/autostart.lua" \
+        "-- >>> minimal-arch-quickshell >>>" \
+        "Minimal Arch QuickShell startup hook" \
+'-- >>> minimal-arch-quickshell >>>
 hl.on("hyprland.start", function()
   hl.exec_cmd("mkdir -p ~/.local/state/omarchy/toggles && touch ~/.local/state/omarchy/toggles/bar-off && (omarchy-shell -q omarchy.bar syncHidden >/dev/null 2>&1 || true)")
   hl.exec_cmd("qs -n -p ~/.config/quickshell/shell.qml")
 end)
-$end_qs
-EOF
-            success "Added Minimal Arch QuickShell startup hook to $user_autostart"
-        fi
-    fi
+-- <<< minimal-arch-quickshell <<<'
+
+    append_marked_block \
+        "$TARGET_CONFIG/hypr/looknfeel.lua" \
+        "-- >>> minimal-arch-glass >>>" \
+        "minimal-island glass layer rule" \
+'-- >>> minimal-arch-glass >>>
+hl.layer_rule({
+  name = "minimal-island-glass",
+  match = { namespace = "^minimal-island$" },
+  blur = true,
+  ignore_alpha = 0.14,
+  no_anim = true,
+  animation = "none",
+})
+-- <<< minimal-arch-glass <<<'
 }
 
 log "Installing configurations (mode: $MODE)..."

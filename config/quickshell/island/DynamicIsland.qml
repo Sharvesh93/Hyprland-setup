@@ -71,7 +71,7 @@ PanelWindow {
 
     readonly property int desiredHeight: {
         if (!expanded) return collapsedPill.implicitHeight
-        const headerOffset = 66
+        const headerOffset = 70
         if (currentPanel === "themes") return themePanel.preferredHeight + headerOffset
         if (currentPanel === "wallpapers") return wallpaperPanel.preferredHeight + headerOffset
         if (currentPanel === "wifi") return wifiPanel.preferredHeight + headerOffset
@@ -97,6 +97,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: motion.pillHeight + 8
     color: "transparent"
+    surfaceFormat.opaque: false
 
     WlrLayershell.namespace: "minimal-island"
     WlrLayershell.layer: WlrLayer.Top
@@ -106,9 +107,9 @@ PanelWindow {
         item: islandShell
     }
 
-    BackgroundEffect.blurRegion: Region {
-        item: islandShell
-    }
+    // Do not set BackgroundEffect.blurRegion here: Wayland blur regions are axis-aligned
+    // rectangles and force compositor blur outside rounded pill corners. Hyprland's
+    // minimal-island hl.layer_rule uses ignore_alpha for true per-pixel rounded blur.
 
     // Click outside the Dynamic Island closes it cleanly.
     HyprlandFocusGrab {
@@ -129,15 +130,24 @@ PanelWindow {
             }
         }
 
-        // Hollow outer depth shadow rings (transparent interior keeps Hyprland
-        // backdrop blur completely unoccluded behind islandShell).
+        // Soft 3-tier outer depth shadow rings (alpha stays strictly <= 0.12 < ignore_alpha 0.14
+        // so Hyprland never blurs outside the rounded glass boundary).
         Rectangle {
             anchors.fill: islandShell
-            anchors.margins: -3
-            radius: islandShell.radius + 3
+            anchors.margins: -4
+            radius: islandShell.radius + 4
             color: "transparent"
-            border.width: 3
-            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.14 : 0.10)
+            border.width: 2
+            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.06 : 0.04)
+        }
+
+        Rectangle {
+            anchors.fill: islandShell
+            anchors.margins: -2
+            radius: islandShell.radius + 2
+            color: "transparent"
+            border.width: 2
+            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.09 : 0.07)
         }
 
         Rectangle {
@@ -146,7 +156,7 @@ PanelWindow {
             radius: islandShell.radius + 1
             color: "transparent"
             border.width: 1
-            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.24 : 0.18)
+            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.12 : 0.10)
         }
 
         GlassSurface {
@@ -203,7 +213,7 @@ PanelWindow {
             ColumnLayout {
                 id: expandedContainer
                 anchors.fill: parent
-                anchors.margins: 14
+                anchors.margins: 15
                 spacing: 10
                 visible: opacity > 0.01
                 opacity: islandWindow.expanded ? 1 : 0
@@ -213,10 +223,10 @@ PanelWindow {
                     NumberAnimation { duration: islandWindow.motion.contentFadeDuration; easing.type: Easing.OutQuad }
                 }
 
-                // Compact responsive header: active title + icon tabs + close (never clips at >= 360px)
+                // Refined mac-inspired header: weighted title + subtle silver tab pills + close
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 8
 
                     Text {
                         text: islandWindow.activeTitle
@@ -224,6 +234,7 @@ PanelWindow {
                         font.family: islandWindow.motion.fontFamily
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
+                        font.letterSpacing: -0.15
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -242,6 +253,10 @@ PanelWindow {
                                 motion: islandWindow.motion
                                 icon: modelData.icon
                                 iconSize: 13
+                                neutralChrome: true
+                                accentColor: islandWindow.currentPanel === modelData.id
+                                    ? islandWindow.theme.textPrimary
+                                    : islandWindow.theme.textSecondary
                                 horizontalPadding: 7
                                 verticalPadding: 4
                                 active: islandWindow.currentPanel === modelData.id
@@ -254,18 +269,20 @@ PanelWindow {
                         theme: islandWindow.theme
                         motion: islandWindow.motion
                         icon: "✕"
-                        iconSize: 11
-                        horizontalPadding: 8
+                        iconSize: 10
+                        neutralChrome: true
+                        accentColor: islandWindow.theme.textSecondary
+                        horizontalPadding: 7
                         verticalPadding: 4
                         onClicked: islandWindow.collapse()
                     }
                 }
 
-                // Subtle glass divider
+                // Crisp hairline glass separator
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
-                    color: islandWindow.theme.glassBorder
+                    color: Qt.rgba(1, 1, 1, 0.11)
                 }
 
                 // Active panel stack

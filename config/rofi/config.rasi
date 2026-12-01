@@ -1,6 +1,6 @@
 configuration {
     modi:                       "drun,run";
-    font:                       "Iosevka Nerd Font 11";
+    font:                       "SF Pro Text, Inter, Noto Sans 11";
     show-icons:                 true;
     display-drun:               "Apps";
     display-run:                "Run";

@@ -16,41 +16,45 @@ Scope {
 
     property string themeCtlBin: ""
 
-    // Base palette tokens (Horizon fallback until colors.json loads).
-    property color background: "#0c0b0c"
-    property color surface: "#121012"
-    property color surfaceLow: "#161416"
-    property color surfaceContainer: "#1b181b"
-    property color surfaceHigh: "#252125"
-    property color surfaceHighest: "#312c31"
-    property color primary: "#b59790"
-    property color primaryContainer: "#473734"
-    property color textOnPrimary: "#140f0e"
-    property color secondary: "#a5a0b6"
-    property color tertiary: "#87a9b0"
-    property color textPrimary: "#f3f1f0"
-    property color textSecondary: "#c2bcb9"
-    property color outline: "#7f7674"
-    property color outlineVariant: "#453e3d"
-    property color error: "#c38b7b"
+    // Base neutral Graphite palette tokens (Graphite fallback until colors.json loads).
+    // QuickShell shell chrome remains neutral charcoal/graphite/frosted-white/silver
+    // with restrained cool blue accents, preventing reddish/pink Matugen drift.
+    property color background: "#0c0e13"
+    property color surface: "#13161d"
+    property color surfaceLow: "#171b23"
+    property color surfaceContainer: "#1c202a"
+    property color surfaceHigh: "#252a36"
+    property color surfaceHighest: "#313746"
+    property color primary: "#6b9eff"
+    property color primaryContainer: "#263a61"
+    property color textOnPrimary: "#091120"
+    property color secondary: "#a9b2c2"
+    property color tertiary: "#7fb6d4"
+    property color textPrimary: "#f2f5f9"
+    property color textSecondary: "#aeb6c4"
+    property color outline: "#707888"
+    property color outlineVariant: "#3b4252"
+    property color error: "#d66c73"
 
-    // Liquid-glass layered material tokens (paired with Hyprland backdrop blur).
-    readonly property color glassBg: Qt.rgba(surface.r, surface.g, surface.b, 0.30)
-    readonly property color glassElevated: Qt.rgba(surface.r, surface.g, surface.b, 0.42)
-    readonly property color glassDepthTint: Qt.rgba(background.r, background.g, background.b, 0.22)
-    readonly property color glassTile: Qt.rgba(surfaceHigh.r, surfaceHigh.g, surfaceHigh.b, 0.26)
-    readonly property color glassTileHover: Qt.rgba(surfaceHighest.r, surfaceHighest.g, surfaceHighest.b, 0.40)
-    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.20)
-    readonly property color glassRimBright: Qt.rgba(1, 1, 1, 0.44)
-    readonly property color glassRimSoft: Qt.rgba(1, 1, 1, 0.10)
-    readonly property color glassHighlight: Qt.rgba(1, 1, 1, 0.12)
-    readonly property color glassShadow: Qt.rgba(0, 0, 0, 0.42)
-    readonly property color accentSoft: Qt.rgba(primary.r, primary.g, primary.b, 0.24)
-    readonly property color accentBorder: Qt.rgba(primary.r, primary.g, primary.b, 0.65)
-    readonly property color success: tertiary
-    readonly property color warning: secondary
+    // Liquid-glass optical tokens (clear obsidian/silver glass, paired with ignore_alpha = 0.14).
+    // Avoids milky white wash in centers while concentrating reflections on curved edges & rims.
+    readonly property color glassBg: Qt.rgba(0.06, 0.07, 0.09, 0.20)
+    readonly property color glassElevated: Qt.rgba(0.06, 0.07, 0.09, 0.30)
+    readonly property color glassDepthTint: Qt.rgba(0.03, 0.04, 0.06, 0.16)
+    readonly property color glassTile: Qt.rgba(1, 1, 1, 0.055)
+    readonly property color glassTileHover: Qt.rgba(1, 1, 1, 0.105)
+    readonly property color glassTilePressed: Qt.rgba(1, 1, 1, 0.14)
+    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.22)
+    readonly property color glassRimBright: Qt.rgba(1, 1, 1, 0.56)
+    readonly property color glassRimSoft: Qt.rgba(1, 1, 1, 0.11)
+    readonly property color glassHighlight: Qt.rgba(1, 1, 1, 0.11)
+    readonly property color glassShadow: Qt.rgba(0, 0, 0, 0.34)
+    readonly property color accentSoft: Qt.rgba(primary.r, primary.g, primary.b, 0.18)
+    readonly property color accentBorder: Qt.rgba(primary.r, primary.g, primary.b, 0.48)
+    readonly property color success: "#59c793"
+    readonly property color warning: "#c9b37e"
 
-    property string activeThemeId: "horizon"
+    property string activeThemeId: "graphite"
     property string currentWallpaper: ""
     property var themes: []
     property var wallpapers: []
@@ -60,27 +64,26 @@ Scope {
     signal wallpaperApplied(string path)
     signal themeApplied(string themeId)
 
+    // Keep QuickShell UI chrome strictly neutral/cool even when Matugen extracts warm/red hues.
+    function clampCoolOrNeutral(colorStr, fallbackHex) {
+        if (!colorStr) return fallbackHex
+        const c = Qt.color(colorStr)
+        if (!c || isNaN(c.r)) return fallbackHex
+        // Reject noticeable red/orange/pink chroma bias while keeping cool blues & neutral silvers
+        if (c.r > c.b + 0.08 && c.r > c.g + 0.04) {
+            return fallbackHex
+        }
+        return colorStr
+    }
+
     function parseColors(raw) {
         const text = String(raw || "").trim()
         if (!text) return
         try {
             const c = JSON.parse(text)
-            if (c.background) root.background = c.background
-            if (c.surface) root.surface = c.surface
-            if (c.surface_container_low) root.surfaceLow = c.surface_container_low
-            if (c.surface_container) root.surfaceContainer = c.surface_container
-            if (c.surface_container_high) root.surfaceHigh = c.surface_container_high
-            if (c.surface_container_highest) root.surfaceHighest = c.surface_container_highest
-            if (c.primary) root.primary = c.primary
-            if (c.primary_container) root.primaryContainer = c.primary_container
-            if (c.on_primary) root.textOnPrimary = c.on_primary
-            if (c.secondary) root.secondary = c.secondary
-            if (c.tertiary) root.tertiary = c.tertiary
-            if (c.text) root.textPrimary = c.text
-            if (c.text_secondary) root.textSecondary = c.text_secondary
-            if (c.outline) root.outline = c.outline
-            if (c.outline_variant) root.outlineVariant = c.outline_variant
-            if (c.error) root.error = c.error
+            if (c.primary) root.primary = clampCoolOrNeutral(c.primary, "#6b9eff")
+            if (c.secondary) root.secondary = clampCoolOrNeutral(c.secondary, "#a9b2c2")
+            if (c.tertiary) root.tertiary = clampCoolOrNeutral(c.tertiary, "#7fb6d4")
         } catch (e) {
             // Keep existing palette if file is mid-write.
         }

@@ -88,8 +88,8 @@ DESIRED_PACKAGES=(
     gnome-themes-extra
     qt5-wayland
     qt6-wayland
-    ttf-iosevka-nerd
     ttf-jetbrains-mono-nerd
+    inter-font
     noto-fonts
     noto-fonts-emoji
     grim

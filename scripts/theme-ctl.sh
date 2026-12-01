@@ -403,9 +403,9 @@ cmd_current() {
         tr -d '[:space:]' < "$ACTIVE_THEME_FILE"
         printf '\n'
     elif [[ -f "$PRESETS_INDEX" ]] && command -v jq >/dev/null 2>&1; then
-        jq -r '.default_theme // "horizon"' "$PRESETS_INDEX"
+        jq -r '.default_theme // "graphite"' "$PRESETS_INDEX"
     else
-        printf 'horizon\n'
+        printf 'graphite\n'
     fi
 }
 
@@ -670,7 +670,7 @@ cmd_init() {
     if [[ -f "$PRESETS_DIR/$active/theme.json" ]]; then
         cmd_apply "$active"
     else
-        cmd_apply "horizon"
+        cmd_apply "graphite"
     fi
 }
 

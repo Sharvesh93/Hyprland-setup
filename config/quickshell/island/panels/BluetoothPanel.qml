@@ -89,7 +89,7 @@ Item {
                     Text {
                         text: isConnected ? "󰂱" : "󰂯"
                         color: isConnected ? root.theme.primary : root.theme.textSecondary
-                        font.family: root.motion.fontFamily
+                        font.family: root.motion.iconFamily
                         font.pixelSize: 14
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -99,7 +99,7 @@ Item {
                         color: root.theme.textPrimary
                         font.family: root.motion.fontFamily
                         font.pixelSize: 12
-                        font.weight: isConnected ? Font.DemiBold : Font.Normal
+                        font.weight: isConnected ? Font.Medium : Font.Normal
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -109,21 +109,17 @@ Item {
                         visible: !!(modelData && modelData.batteryAvailable)
                         text: modelData ? Math.round(modelData.battery * 100) + "%" : ""
                         color: root.theme.textSecondary
-                        font.family: root.motion.fontFamily
-                        font.pixelSize: 10
+                        font.family: root.motion.monoFamily
+                        font.pixelSize: 11
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
                         text: isConnected ? "Connected" : (isPaired ? "Saved" : "Pair")
-                        color: isActiveOrConnected(isConnected)
+                        color: isConnected ? root.theme.primary : root.theme.textSecondary
                         font.family: root.motion.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         verticalAlignment: Text.AlignVCenter
-
-                        function isActiveOrConnected(c) {
-                            return c ? root.theme.primary : root.theme.textSecondary
-                        }
                     }
                 }
 

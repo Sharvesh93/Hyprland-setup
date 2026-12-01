@@ -166,7 +166,7 @@ Item {
                             : (modelData.signal >= 50 ? "󰤥"
                             : (modelData.signal >= 25 ? "󰤢" : "󰤟"))
                         color: isActive ? root.theme.primary : root.theme.textSecondary
-                        font.family: root.motion.fontFamily
+                        font.family: root.motion.iconFamily
                         font.pixelSize: 14
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -176,7 +176,7 @@ Item {
                         color: root.theme.textPrimary
                         font.family: root.motion.fontFamily
                         font.pixelSize: 12
-                        font.weight: isActive ? Font.DemiBold : Font.Normal
+                        font.weight: isActive ? Font.Medium : Font.Normal
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -186,7 +186,7 @@ Item {
                         visible: !!modelData.secured && !isActive
                         text: "󰌾"
                         color: root.theme.textSecondary
-                        font.family: root.motion.fontFamily
+                        font.family: root.motion.iconFamily
                         font.pixelSize: 11
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -194,8 +194,8 @@ Item {
                     Text {
                         text: isActive ? "Connected" : (modelData.signal + "%")
                         color: isActive ? root.theme.primary : root.theme.textSecondary
-                        font.family: root.motion.fontFamily
-                        font.pixelSize: 10
+                        font.family: isActive ? root.motion.fontFamily : root.motion.monoFamily
+                        font.pixelSize: 11
                         verticalAlignment: Text.AlignVCenter
                     }
                 }

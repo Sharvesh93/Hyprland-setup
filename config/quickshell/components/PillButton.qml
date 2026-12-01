@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Interactive glass pill button with restrained hover illumination, soft accent glow,
-// subtle brightness lift, and centered alignment.
+// Interactive glass pill button with neutral silver hover illumination, crisp typography,
+// subtle brightness lift, and smooth pressed state.
 Rectangle {
     id: root
 
@@ -10,11 +10,12 @@ Rectangle {
     required property QtObject motion
     property string icon: ""
     property string label: ""
-    property color accentColor: theme.primary
+    property color accentColor: theme.textPrimary
     property bool active: false
+    property bool neutralChrome: true
     property int horizontalPadding: 10
     property int verticalPadding: 5
-    property int iconSize: 14
+    property int iconSize: 13
     property int labelSize: 12
 
     signal clicked()
@@ -27,14 +28,14 @@ Rectangle {
     implicitHeight: Math.max(28, Math.ceil(contentRow.implicitHeight) + verticalPadding * 2)
     radius: height / 2
     color: active
-        ? theme.accentSoft
+        ? (neutralChrome ? Qt.rgba(1, 1, 1, 0.16) : theme.accentSoft)
         : (pressed
-            ? Qt.rgba(1, 1, 1, 0.14)
+            ? theme.glassTilePressed
             : (hovered ? theme.glassHighlight : "transparent"))
     border.width: 1
     border.color: active
-        ? theme.accentBorder
-        : (hovered ? Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.42) : "transparent")
+        ? (neutralChrome ? Qt.rgba(1, 1, 1, 0.32) : theme.accentBorder)
+        : (hovered ? Qt.rgba(1, 1, 1, 0.22) : "transparent")
     clip: true
 
     Behavior on color {
@@ -44,14 +45,14 @@ Rectangle {
         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
     }
 
-    // Soft accent-tinted inner glow & subtle top highlight on hover/active
+    // Subtle frosted silver top highlight on hover/active
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        opacity: root.active ? 0.85 : (root.hovered ? 0.65 : 0.0)
+        opacity: root.active ? 0.70 : (root.hovered ? 0.55 : 0.0)
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.14) }
-            GradientStop { position: 0.55; color: Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.10) }
+            GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.03) }
             GradientStop { position: 1.0; color: "transparent" }
         }
 
@@ -74,9 +75,9 @@ Rectangle {
             visible: root.icon !== ""
             text: root.icon
             color: root.active
-                ? root.theme.primary
-                : (root.hovered ? Qt.lighter(root.accentColor, 1.15) : root.accentColor)
-            font.family: root.motion.fontFamily
+                ? (root.neutralChrome ? root.theme.textPrimary : root.theme.primary)
+                : (root.hovered ? Qt.lighter(root.accentColor, 1.12) : root.accentColor)
+            font.family: root.motion.iconFamily
             font.pixelSize: root.iconSize
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignHCenter
@@ -91,10 +92,11 @@ Rectangle {
         Text {
             visible: root.label !== ""
             text: root.label
-            color: root.hovered || root.active ? Qt.lighter(root.theme.textPrimary, 1.08) : root.theme.textPrimary
+            color: root.hovered || root.active ? "#ffffff" : root.theme.textPrimary
             font.family: root.motion.fontFamily
             font.pixelSize: root.labelSize
-            font.weight: root.active ? Font.DemiBold : Font.Normal
+            font.weight: root.active ? Font.Medium : Font.Normal
+            font.letterSpacing: -0.1
             verticalAlignment: Text.AlignVCenter
             Layout.alignment: Qt.AlignVCenter
 

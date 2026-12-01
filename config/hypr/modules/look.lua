@@ -2,8 +2,8 @@
 local ok, colors = pcall(require, "colors")
 if not ok or type(colors) ~= "table" then
 	colors = {
-		active_border = "rgba(b59790cc)",
-		inactive_border = "rgba(453e3d66)",
+		active_border = "rgba(d8e0ee66)",
+		inactive_border = "rgba(ffffff1f)",
 	}
 end
 
@@ -16,8 +16,8 @@ hl.config({
 		resize_on_border = true,
 		extend_border_grab_area = 8,
 		col = {
-			active_border = colors.active_border or "rgba(b59790cc)",
-			inactive_border = colors.inactive_border or "rgba(453e3d66)",
+			active_border = colors.active_border or "rgba(d8e0ee66)",
+			inactive_border = colors.inactive_border or "rgba(ffffff1f)",
 		},
 	},
 
@@ -37,15 +37,15 @@ hl.config({
 
 		blur = {
 			enabled = true,
-			size = 8,
+			size = 6,
 			passes = 3,
 			new_optimizations = true,
 			xray = false,
 			contrast = 1.08,
 			brightness = 0.96,
-			vibrancy = 0.50,
-			vibrancy_darkness = 0.10,
-			noise = 0.010,
+			vibrancy = 0.52,
+			vibrancy_darkness = 0.08,
+			noise = 0.008,
 			popups = true,
 			special = true,
 		},

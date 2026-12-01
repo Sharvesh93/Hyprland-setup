@@ -15,7 +15,7 @@ vim.g.minimal_arch_transparent = true
 local opt = vim.opt
 
 -- Typography & UI
-opt.guifont = "Iosevka Nerd Font:h11"
+opt.guifont = "JetBrainsMono Nerd Font:h11"
 opt.termguicolors = true
 opt.number = true
 opt.relativenumber = true

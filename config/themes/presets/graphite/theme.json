@@ -1,0 +1,43 @@
+{
+  "id": "graphite",
+  "name": "Graphite",
+  "mode": "dark",
+  "wallpaper": "nord-city.webp",
+  "swatches": ["#0d0f14", "#6b9eff", "#aeb6c4", "#7db4d4"],
+  "matugen": {
+    "input": "color",
+    "source_color": "#6b9eff",
+    "scheme": "scheme-tonal-spot"
+  },
+  "gtk_theme": "Adwaita-dark",
+  "icon_theme": "Adwaita",
+  "palette": {
+    "background": "#0c0e13",
+    "surface": "#13161d",
+    "surface_container_lowest": "#080a0e",
+    "surface_container_low": "#171b23",
+    "surface_container": "#1c202a",
+    "surface_container_high": "#252a36",
+    "surface_container_highest": "#313746",
+    "primary": "#6b9eff",
+    "primary_container": "#263a61",
+    "on_primary": "#091120",
+    "on_primary_container": "#dce8ff",
+    "primary_fixed": "#a6c3ff",
+    "primary_fixed_dim": "#6b9eff",
+    "secondary": "#a9b2c2",
+    "secondary_container": "#2e3442",
+    "on_secondary": "#101319",
+    "secondary_fixed": "#cdd4e0",
+    "secondary_fixed_dim": "#a9b2c2",
+    "tertiary": "#7fb6d4",
+    "tertiary_container": "#253b4a",
+    "on_tertiary": "#0b141a",
+    "on_surface": "#f1f4f8",
+    "on_surface_variant": "#a9b2c2",
+    "outline": "#707888",
+    "outline_variant": "#3b4252",
+    "error": "#e07a7a",
+    "error_container": "#4d2326"
+  }
+}

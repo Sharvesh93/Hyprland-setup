@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Compact liquid-glass toggle tile with restrained accent glow and subtle hover lift.
+// Mac-inspired liquid-glass Control Center tile with circular icon badge,
+// neutral silver hover illumination, restrained cool-blue active state, and balanced typography.
 Rectangle {
     id: root
 
@@ -17,17 +18,17 @@ Rectangle {
     readonly property bool hovered: mouseArea.containsMouse
     readonly property bool pressed: mouseArea.pressed
 
-    implicitHeight: 52
+    implicitHeight: 54
     radius: motion.cardRadius
-    color: active
-        ? theme.accentSoft
-        : (pressed
-            ? Qt.rgba(theme.surfaceHighest.r, theme.surfaceHighest.g, theme.surfaceHighest.b, 0.50)
-            : (hovered ? theme.glassTileHover : theme.glassTile))
+    color: pressed
+        ? theme.glassTilePressed
+        : (hovered
+            ? theme.glassTileHover
+            : (active ? Qt.rgba(1, 1, 1, 0.085) : theme.glassTile))
     border.width: 1
-    border.color: active
-        ? theme.accentBorder
-        : (hovered ? Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, 0.42) : theme.glassBorder)
+    border.color: hovered
+        ? Qt.rgba(1, 1, 1, 0.28)
+        : (active ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.13))
     clip: true
 
     Behavior on color {
@@ -37,18 +38,17 @@ Rectangle {
         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
     }
 
-    // Top specular glass catchlight (brightens gently on hover/active)
+    // Subtle top edge glass specular reflection
     Rectangle {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: 1
-        height: 18
+        height: 16
         radius: Math.max(4, root.radius - 1)
-        opacity: root.active ? 0.95 : (root.hovered ? 0.80 : 0.45)
+        opacity: root.hovered ? 0.75 : (root.active ? 0.55 : 0.35)
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.16) }
-            GradientStop { position: 0.5; color: Qt.rgba(root.theme.primary.r, root.theme.primary.g, root.theme.primary.b, 0.06) }
+            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.12) }
             GradientStop { position: 1.0; color: "transparent" }
         }
 
@@ -59,28 +59,43 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 11
+        anchors.leftMargin: 10
         anchors.rightMargin: 11
-        anchors.topMargin: root.hovered && !root.pressed ? -1 : 0
-        spacing: 9
+        anchors.topMargin: root.hovered && !root.pressed ? -0.5 : 0
+        spacing: 10
 
         Behavior on anchors.topMargin {
             NumberAnimation { duration: 110; easing.type: Easing.OutQuad }
         }
 
-        Text {
-            text: root.icon
-            color: root.active
-                ? root.theme.primary
-                : (root.hovered ? root.theme.textPrimary : root.theme.textSecondary)
-            font.family: root.motion.fontFamily
-            font.pixelSize: 15
-            verticalAlignment: Text.AlignVCenter
+        // Circular Control Center icon badge (restrained cool blue when active, neutral glass when off)
+        Rectangle {
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
+            radius: 16
+            color: root.active ? root.theme.primary : Qt.rgba(1, 1, 1, 0.09)
+            border.width: 1
+            border.color: root.active ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(1, 1, 1, 0.12)
+
+            Behavior on color {
+                ColorAnimation { duration: root.motion.colorDuration; easing.type: root.motion.hoverEasing }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                text: root.icon
+                color: root.active ? "#ffffff" : root.theme.textSecondary
+                font.family: root.motion.iconFamily
+                font.pixelSize: 15
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignHCenter
+            }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
             spacing: 1
 
             Text {
@@ -89,6 +104,7 @@ Rectangle {
                 font.family: root.motion.fontFamily
                 font.pixelSize: 12
                 font.weight: Font.Medium
+                font.letterSpacing: -0.1
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -96,9 +112,10 @@ Rectangle {
             Text {
                 visible: root.subtitle !== ""
                 text: root.subtitle
-                color: root.active ? root.theme.primary : root.theme.textSecondary
+                color: root.active ? root.theme.textSecondary : Qt.rgba(root.theme.textSecondary.r, root.theme.textSecondary.g, root.theme.textSecondary.b, 0.80)
                 font.family: root.motion.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: 11
+                font.weight: Font.Normal
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }

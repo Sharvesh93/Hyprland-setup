@@ -29,19 +29,19 @@ Item {
             spacing: 10
 
             Rectangle {
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 44
-                radius: 14
-                color: root.theme.accentSoft
+                Layout.preferredWidth: 42
+                Layout.preferredHeight: 42
+                radius: 13
+                color: Qt.rgba(1, 1, 1, 0.08)
                 border.width: 1
-                border.color: root.theme.accentBorder
+                border.color: Qt.rgba(1, 1, 1, 0.16)
 
                 Text {
                     anchors.centerIn: parent
                     text: root.system.batteryIcon
-                    color: root.system.batteryCharging ? root.theme.success : root.theme.primary
-                    font.family: root.motion.fontFamily
-                    font.pixelSize: 20
+                    color: root.system.batteryCharging ? root.theme.success : root.theme.textPrimary
+                    font.family: root.motion.iconFamily
+                    font.pixelSize: 19
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -59,6 +59,7 @@ Item {
                     font.family: root.motion.fontFamily
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
+                    font.letterSpacing: -0.15
                 }
 
                 Text {
@@ -77,7 +78,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 7
             radius: 3.5
-            color: Qt.rgba(1, 1, 1, 0.10)
+            color: Qt.rgba(1, 1, 1, 0.11)
 
             Rectangle {
                 width: Math.max(8, parent.width * (root.system.batteryPercent / 100.0))
@@ -85,7 +86,7 @@ Item {
                 radius: 3.5
                 color: root.system.batteryCharging
                     ? root.theme.success
-                    : (root.system.batteryPercent <= 20 ? root.theme.error : root.theme.primary)
+                    : (root.system.batteryPercent <= 15 ? root.theme.error : Qt.rgba(0.92, 0.95, 1.0, 0.90))
 
                 Behavior on width {
                     NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
@@ -101,15 +102,15 @@ Item {
                 text: "Battery health"
                 color: root.theme.textSecondary
                 font.family: root.motion.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: 12
                 Layout.fillWidth: true
             }
 
             Text {
                 text: root.system.batteryHealthPercent + "%"
                 color: root.theme.textPrimary
-                font.family: root.motion.fontFamily
-                font.pixelSize: 11
+                font.family: root.motion.monoFamily
+                font.pixelSize: 12
                 font.weight: Font.Medium
             }
         }

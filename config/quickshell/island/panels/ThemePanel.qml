@@ -21,10 +21,11 @@ Item {
             spacing: 8
 
             Text {
-                text: root.theme.busy ? "Applying theme…" : "Select preset (updates wallpaper & Matugen)"
+                text: root.theme.busy ? "Applying theme…" : "Select preset (updates wallpaper & palette)"
                 color: root.theme.busy ? root.theme.primary : root.theme.textSecondary
                 font.family: root.motion.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: 12
+                font.weight: Font.Normal
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -43,23 +44,25 @@ Item {
                     id: card
                     required property var modelData
                     readonly property bool isCurrent: modelData.id === root.theme.activeThemeId
-                    readonly property var swatches: Array.isArray(modelData.swatches) ? modelData.swatches : ["#121012", "#b59790", "#a5a0b6", "#87a9b0"]
-                    readonly property color bgSwatch: swatches.length > 0 ? swatches[0] : "#121012"
-                    readonly property color accentSwatch: swatches.length > 1 ? swatches[1] : "#b59790"
+                    readonly property var swatches: (modelData && modelData.swatches && modelData.swatches.length > 0)
+                        ? modelData.swatches
+                        : ["#0d0f14", "#6b9eff", "#aeb6c4", "#7fb6d4"]
+                    readonly property color bgSwatch: swatches.length > 0 ? swatches[0] : "#0d0f14"
+                    readonly property color accentSwatch: swatches.length > 1 ? swatches[1] : "#6b9eff"
                     readonly property bool hovered: cardMouse.containsMouse
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: root.motion.cardRadius
                     color: isCurrent
-                        ? root.theme.accentSoft
+                        ? Qt.rgba(1, 1, 1, 0.11)
                         : (cardMouse.pressed
-                            ? Qt.rgba(root.theme.surfaceHighest.r, root.theme.surfaceHighest.g, root.theme.surfaceHighest.b, 0.50)
+                            ? root.theme.glassTilePressed
                             : (hovered ? root.theme.glassTileHover : root.theme.glassTile))
                     border.width: isCurrent ? 1.5 : 1
                     border.color: isCurrent
-                        ? root.theme.primary
-                        : (hovered ? Qt.rgba(root.theme.primary.r, root.theme.primary.g, root.theme.primary.b, 0.45) : root.theme.glassBorder)
+                        ? root.theme.accentBorder
+                        : (hovered ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.13))
 
                     Behavior on color {
                         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
@@ -118,7 +121,7 @@ Item {
                                 Text {
                                     anchors.centerIn: parent
                                     text: "✓"
-                                    color: root.theme.textOnPrimary
+                                    color: "#ffffff"
                                     font.pixelSize: 9
                                     font.bold: true
                                     verticalAlignment: Text.AlignVCenter
@@ -154,10 +157,11 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             text: card.modelData.name || card.modelData.id
-                            color: card.isCurrent ? root.theme.primary : root.theme.textPrimary
+                            color: card.isCurrent ? "#ffffff" : root.theme.textPrimary
                             font.family: root.motion.fontFamily
-                            font.pixelSize: 11
-                            font.weight: card.isCurrent ? Font.DemiBold : Font.Medium
+                            font.pixelSize: 12
+                            font.weight: card.isCurrent ? Font.Medium : Font.Normal
+                            font.letterSpacing: -0.1
                             elide: Text.ElideRight
                         }
                     }
