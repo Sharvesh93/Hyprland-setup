@@ -51,8 +51,8 @@ EOF
 while (( $# > 0 )); do
     case "$1" in
         --non-interactive) NON_INTERACTIVE=true; shift ;;
-        --mode) MODE="$2"; ACTION_SET_BY_FLAG=true; shift 2 ;;
-        --nvim-mode) NVIM_MODE="$2"; shift 2 ;;
+        --mode) require_arg "$1" "$#" "${2:-}"; MODE="$2"; ACTION_SET_BY_FLAG=true; shift 2 ;;
+        --nvim-mode) require_arg "$1" "$#" "${2:-}"; NVIM_MODE="$2"; shift 2 ;;
         --skip-packages) SKIP_PACKAGES=true; ACTION_SET_BY_FLAG=true; shift ;;
         --only-configs) ONLY_CONFIGS=true; SKIP_PACKAGES=true; ACTION_SET_BY_FLAG=true; shift ;;
         --only-deps) ONLY_DEPS=true; ACTION_SET_BY_FLAG=true; shift ;;
@@ -61,11 +61,29 @@ while (( $# > 0 )); do
         --sync-nvim-plugins) SYNC_NVIM_PLUGINS=true; shift ;;
         --dry-run) DRY_RUN=true; shift ;;
         --no-reboot) NO_REBOOT=true; shift ;;
-        --rollback) ROLLBACK_DIR="$2"; shift 2 ;;
+        --rollback) require_arg "$1" "$#" "${2:-}"; ROLLBACK_DIR="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) error "Unknown option: $1 (use --help for usage)" ;;
     esac
 done
+
+case "$MODE" in
+    auto|replace|preserve) ;;
+    *) error "Invalid --mode '$MODE' (expected auto, replace, or preserve)." ;;
+esac
+case "$NVIM_MODE" in
+    auto|replace|preserve|skip) ;;
+    *) error "Invalid --nvim-mode '$NVIM_MODE' (expected auto, replace, preserve, or skip)." ;;
+esac
+if [[ "$ONLY_DEPS" == true && ( "$ONLY_CONFIGS" == true || "$REPAIR_MODE" == true || "$SKIP_PACKAGES" == true ) ]]; then
+    error "--only-deps cannot be combined with --only-configs, --repair, or --skip-packages."
+fi
+if [[ "$REPAIR_MODE" == true && "$ONLY_CONFIGS" == true ]]; then
+    error "--repair cannot be combined with --only-configs."
+fi
+if [[ -n "$ROLLBACK_DIR" && ( "$ONLY_CONFIGS" == true || "$ONLY_DEPS" == true || "$REPAIR_MODE" == true ) ]]; then
+    error "--rollback cannot be combined with --only-configs, --only-deps, or --repair."
+fi
 
 [[ "$EUID" -ne 0 ]] || error "Do not run this installer as root (sudo is invoked only when needed)."
 if [[ -z "${MINIMAL_SKIP_ARCH_CHECK:-}" ]]; then
@@ -221,7 +239,7 @@ if [[ "$REPAIR_MODE" == true ]]; then
     BACKUP_ARGS=(--reason repair)
     [[ "$WITH_NVIM" == true ]] && BACKUP_ARGS+=(--with-nvim)
     [[ "$DRY_RUN" == true ]] && BACKUP_ARGS+=(--dry-run)
-    ./scripts/backup.sh "${BACKUP_ARGS[@]}"
+    run_logged ./scripts/backup.sh "${BACKUP_ARGS[@]}" || error "Backup failed during repair; aborting before overwriting configurations (see $INSTALL_LOG_FILE)"
 
     ui_step 3 4 "Re-syncing desktop configurations, wallpapers, and theme state"
     CFG_ARGS=(--mode "$MODE")
@@ -249,7 +267,7 @@ if [[ "$MODE" == "auto" ]]; then
         printf '\nExisting configurations detected: %s\n' "${EXISTING_ITEMS[*]}"
         conflict_choice="$(ui_menu "How should Minimal Arch handle your existing configurations?" \
             "Back up & replace desktop configs with Minimal Arch (recommended)" \
-            "Preserve existing files (only add missing files + Zsh/Omarchy hooks)" \
+            "Preserve existing files (only add missing files and safe hooks)" \
             "Cancel installation")" || error "Installation aborted by user."
         case "$conflict_choice" in
             1) MODE="replace" ;;
@@ -322,7 +340,7 @@ NVIM_ARGS=(--mode "$NVIM_MODE")
 [[ "$NON_INTERACTIVE" == true ]] && NVIM_ARGS+=(--non-interactive)
 [[ "$DRY_RUN" == true ]] && NVIM_ARGS+=(--dry-run)
 [[ "$SYNC_NVIM_PLUGINS" == true ]] && NVIM_ARGS+=(--sync-plugins)
-./scripts/install-nvim.sh "${NVIM_ARGS[@]}"
+run_logged ./scripts/install-nvim.sh "${NVIM_ARGS[@]}" || error "Neovim configuration stage failed (see $INSTALL_LOG_FILE)"
 
 # ---------------------------------------------------------------------
 # Stage 4: Wallpapers & Theme Initialization

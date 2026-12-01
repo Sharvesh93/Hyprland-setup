@@ -34,12 +34,20 @@ Options:
 EOF
 }
 
+set_cli_action() {
+    local next="$1"
+    if [[ -n "$CLI_ACTION" && "$CLI_ACTION" != "$next" ]]; then
+        error "Conflicting uninstall options: cannot combine --configs-only, --with-packages, --component, and --restore."
+    fi
+    CLI_ACTION="$next"
+}
+
 while (( $# > 0 )); do
     case "$1" in
-        --configs-only) CLI_ACTION="configs"; shift ;;
-        --with-packages) CLI_ACTION="packages"; shift ;;
-        --component) CLI_ACTION="component"; CLI_COMPONENTS="$2"; shift 2 ;;
-        --restore) CLI_ACTION="restore"; CLI_RESTORE_DIR="$2"; shift 2 ;;
+        --configs-only) set_cli_action "configs"; shift ;;
+        --with-packages) set_cli_action "packages"; shift ;;
+        --component) require_arg "$1" "$#" "${2:-}"; set_cli_action "component"; CLI_COMPONENTS="$2"; shift 2 ;;
+        --restore) require_arg "$1" "$#" "${2:-}"; set_cli_action "restore"; CLI_RESTORE_DIR="$2"; shift 2 ;;
         --non-interactive|--yes) NON_INTERACTIVE=true; shift ;;
         --dry-run) DRY_RUN=true; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -65,11 +73,11 @@ ui_header "MINIMAL ARCH — UNINSTALLER" "Safe removal with package ownership & 
 expand_target_path() {
     local p="$1"
     if [[ "$p" == "~/.config/"* ]]; then
-        printf '%s/%s\n' "$CONFIG_HOME" "${p#~/.config/}"
+        printf '%s/%s\n' "$CONFIG_HOME" "${p#"~/.config/"}"
     elif [[ "$p" == "~/.config" ]]; then
         printf '%s\n' "$CONFIG_HOME"
     elif [[ "$p" == "~/"* ]]; then
-        printf '%s/%s\n' "$HOME" "${p#~/}"
+        printf '%s/%s\n' "$HOME" "${p#"~/"}"
     else
         printf '%s\n' "$p"
     fi
@@ -90,11 +98,18 @@ strip_marked_block() {
         return 0
     fi
 
-    # Snapshot original before stripping
-    local rel="${file#"$HOME/"}"
-    mkdir -p "$(dirname "$backup_dir/$rel")"
-    cp -a -- "$file" "$backup_dir/$rel"
-    printf 'file\t%s\n' "$rel" >> "$backup_dir/manifest.tsv"
+    # Snapshot original before stripping if Pass 1 did not already capture it
+    local rel
+    if [[ "$file" == "$HOME/"* ]]; then
+        rel="${file#"$HOME/"}"
+    else
+        rel="_external/${file#/}"
+    fi
+    if [[ ! -e "$backup_dir/$rel" ]]; then
+        mkdir -p "$(dirname "$backup_dir/$rel")" || error "Failed to create backup directory for $file"
+        cp -a -- "$file" "$backup_dir/$rel" || error "Failed to back up $file before stripping hook"
+        [[ "$file" == "$HOME/"* ]] && printf 'file\t%s\n' "$rel" >> "$backup_dir/manifest.tsv"
+    fi
 
     python3 - "$file" "$begin" "$end" <<'PY'
 import sys
@@ -124,73 +139,100 @@ PY
 }
 
 restore_omarchy_bar_if_needed() {
+    # Optional Omarchy-only cleanup: never creates or requires Omarchy directories on vanilla Arch.
+    [[ "${MINIMAL_SKIP_OMARCHY:-0}" == "1" ]] && return 0
+    if [[ ! -d /usr/share/omarchy ]] && ! command -v omarchy-shell >/dev/null 2>&1 && ! command -v omarchy-toggle-bar >/dev/null 2>&1; then
+        return 0
+    fi
     local toggle_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/bar-off"
     if [[ -f "$toggle_file" ]]; then
         if [[ "$DRY_RUN" == true ]]; then
-            info "[dry-run] Would remove Omarchy bar-off toggle ($toggle_file)"
+            info "[dry-run] Would remove optional Omarchy bar-off toggle ($toggle_file)"
         else
             rm -f -- "$toggle_file"
             if command -v omarchy-shell >/dev/null 2>&1; then
                 omarchy-shell -q omarchy.bar syncHidden >/dev/null 2>&1 || true
             fi
-            success "Restored Omarchy bar visibility toggle."
+            success "Restored optional Omarchy bar visibility toggle."
         fi
     fi
 }
 
 component_is_installed() {
     local cid="$1"
-    if [[ -f "$MANIFEST_PATH" ]] && python3 - "$MANIFEST_PATH" "$cid" <<'PY' 2>/dev/null
+    [[ -f "$MANIFEST_PATH" ]] || return 1
+    python3 - "$MANIFEST_PATH" "$cid" <<'PY' 2>/dev/null
 import json, sys
 with open(sys.argv[1], "r", encoding="utf-8") as f:
     d = json.load(f)
-sys.exit(0 if d.get("components", {}).get(cid, {}).get("installed") else 1)
+sys.exit(0 if d.get("components", {}).get(sys.argv[2], {}).get("installed") else 1)
 PY
-    then
-        return 0
-    fi
+}
 
-    # Also check disk presence for managed targets if manifest predates it
-    local line
-    while IFS= read -r line; do
-        [[ -n "$line" ]] || continue
-        local real_p
-        real_p="$(expand_target_path "$line")"
-        if [[ -e "$real_p" || -L "$real_p" ]]; then
-            return 0
-        fi
-    done < <(
-        python3 - "$REGISTRY_PATH" "$cid" <<'PY'
-import json, sys
-with open(sys.argv[1], "r", encoding="utf-8") as f:
-    for c in json.load(f).get("components", []):
-        if c.get("id") == sys.argv[2]:
-            for t in c.get("targets", []):
-                print(t)
+verify_file_digest() {
+    local path="$1" expected="$2"
+    python3 - "$path" "$expected" <<'PY'
+import hashlib, os, sys
+path, expected = sys.argv[1:3]
+if not expected or not os.path.lexists(path):
+    sys.exit(1)
+if os.path.islink(path):
+    actual = "symlink:" + os.readlink(path)
+elif os.path.isfile(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    actual = "sha256:" + h.hexdigest()
+else:
+    sys.exit(1)
+sys.exit(0 if actual == expected else 1)
 PY
-    )
-    return 1
 }
 
 remove_components() {
     local comps=("$@")
     (( ${#comps[@]} > 0 )) || { info "No components selected."; return 0; }
 
-    local backup_dir="$BACKUP_ROOT/pre-uninstall_$(date +%Y-%m-%d_%H-%M-%S)"
-    local removing_all_hypr=false
+    if [[ ! -f "$MANIFEST_PATH" ]]; then
+        warn "No installation manifest ($MANIFEST_PATH) found. Ownership cannot be verified; skipping configuration removal."
+        REMOVED_CONFIG_COUNT=0
+        return 0
+    fi
+
+    # Migrate legacy schema v1 manifests conservatively before verifying ownership
+    if [[ -x "$MANIFEST_CTL" ]]; then
+        "$MANIFEST_CTL" migrate-v2 >/dev/null 2>&1 || true
+    fi
+
+    local backup_base="$BACKUP_ROOT/pre-uninstall_$(date +%Y-%m-%d_%H-%M-%S)"
+    local backup_dir="$backup_base"
+    local bak_seq=1
+    while [[ -e "$backup_dir" ]]; do
+        backup_dir="${backup_base}_${bak_seq}"
+        ((bak_seq++))
+    done
+
     local removing_lock_idle=false
     local cid
     for cid in "${comps[@]}"; do
-        [[ "$cid" == "hyprland" ]] && removing_all_hypr=true
         [[ "$cid" == "lock_idle" ]] && removing_lock_idle=true
     done
 
-    # Build exact managed path list & marked blocks
-    local paths_to_remove=()
+    # Build verified file list, owned empty-dir list, & marked blocks strictly from manifest.json
+    local files_to_remove=()
+    local owned_dirs_to_check=()
     local blocks_to_strip=()
+    local skipped_modified=()
     for cid in "${comps[@]}"; do
         while IFS=$'\t' read -r kind val extra1 extra2; do
-            if [[ "$kind" == "target" ]]; then
+            if [[ "$kind" == "unverified" ]]; then
+                warn "Skipping '$cid': file-level ownership could not be verified in manifest."
+                continue
+            elif [[ "$kind" == "file" ]]; then
                 local real_p
                 real_p="$(expand_target_path "$val")"
                 is_safe_path "$real_p" || continue
@@ -200,58 +242,75 @@ remove_components() {
                         continue
                     fi
                 fi
-                if [[ -e "$real_p" || -L "$real_p" ]]; then
-                    paths_to_remove+=("$real_p")
+                [[ -e "$real_p" || -L "$real_p" ]] || continue
+                if verify_file_digest "$real_p" "$extra1"; then
+                    files_to_remove+=("$real_p")
+                else
+                    skipped_modified+=("$real_p")
                 fi
+            elif [[ "$kind" == "dir" ]]; then
+                local real_d
+                real_d="$(expand_target_path "$val")"
+                is_safe_path "$real_d" || continue
+                owned_dirs_to_check+=("$real_d")
             elif [[ "$kind" == "block" ]]; then
                 local real_f
                 real_f="$(expand_target_path "$val")"
-                blocks_to_strip+=("$real_f"$'\t'"$extra1"$'\t'"$extra2")
+                if [[ -f "$real_f" ]] && grep -qF -- "$extra1" "$real_f"; then
+                    blocks_to_strip+=("$real_f"$'\t'"$extra1"$'\t'"$extra2")
+                fi
             fi
         done < <(
-            python3 - "$REGISTRY_PATH" "$MANIFEST_PATH" "$cid" <<'PY'
-import json, os, sys
-reg_path, man_path, cid = sys.argv[1:4]
-targets, blocks = [], []
-if os.path.isfile(man_path):
-    try:
-        with open(man_path, "r", encoding="utf-8") as f:
-            mc = json.load(f).get("components", {}).get(cid, {})
-        targets = list(mc.get("owned_paths", []))
-        blocks = list(mc.get("marked_blocks", []))
-    except Exception:
-        pass
-if not targets and os.path.isfile(reg_path):
-    with open(reg_path, "r", encoding="utf-8") as f:
-        for c in json.load(f).get("components", []):
-            if c.get("id") == cid:
-                targets = list(c.get("targets", []))
-                blocks = list(c.get("marked_blocks", []))
-                break
-for t in targets:
-    print(f"target\t{t}\t\t")
-for b in blocks:
+            python3 - "$MANIFEST_PATH" "$cid" <<'PY'
+import json, sys
+man_path, cid = sys.argv[1:3]
+try:
+    with open(man_path, "r", encoding="utf-8") as f:
+        mc = json.load(f).get("components", {}).get(cid, {})
+except Exception:
+    mc = {}
+if not mc or not mc.get("installed"):
+    sys.exit(0)
+if int(mc.get("ownership_version", 0) or 0) < 2:
+    print(f"unverified\t{cid}\t\t")
+    sys.exit(0)
+for fe in mc.get("owned_files", []):
+    if isinstance(fe, dict) and fe.get("path") and fe.get("digest"):
+        print(f"file\t{fe['path']}\t{fe['digest']}\t")
+for d in mc.get("owned_dirs", []):
+    if d:
+        print(f"dir\t{d}\t\t")
+for b in mc.get("marked_blocks", []):
     print(f"block\t{b.get('file','')}\t{b.get('begin','')}\t{b.get('end','')}")
 PY
         )
     done
 
-    # Deduplicate paths cleanly
+    # Deduplicate verified file paths & owned directories cleanly
     local -A seen_p=()
-    local unique_paths=()
+    local unique_files=()
     local p
-    for p in "${paths_to_remove[@]}"; do
+    for p in "${files_to_remove[@]}"; do
         if [[ -z "${seen_p[$p]:-}" ]]; then
             seen_p["$p"]=1
-            unique_paths+=("$p")
+            unique_files+=("$p")
+        fi
+    done
+
+    local -A seen_d=()
+    local unique_dirs=()
+    for p in "${owned_dirs_to_check[@]}"; do
+        if [[ -z "${seen_d[$p]:-}" ]]; then
+            seen_d["$p"]=1
+            unique_dirs+=("$p")
         fi
     done
 
     ui_section "Paths Scheduled for Removal"
-    if (( ${#unique_paths[@]} == 0 )) && (( ${#blocks_to_strip[@]} == 0 )); then
-        info "No managed Minimal Arch configuration files found for selected component(s)."
+    if (( ${#unique_files[@]} == 0 )) && (( ${#blocks_to_strip[@]} == 0 )); then
+        info "No verified unmodified Minimal Arch files found for selected component(s)."
     else
-        for p in "${unique_paths[@]}"; do
+        for p in "${unique_files[@]}"; do
             info "Remove : $p"
         done
         local blk
@@ -260,45 +319,68 @@ PY
             [[ -f "$bf" ]] && info "Clean  : $bf (remove Minimal Arch section only)"
         done
     fi
-    info "Protected (kept): user wallpapers, unrelated ~/.config directories, ~/.local/share/nvim"
+    if (( ${#skipped_modified[@]} > 0 )); then
+        for p in "${skipped_modified[@]}"; do
+            warn "Keep (user-modified): $p"
+        done
+    fi
+    info "Protected (kept): pre-existing/unrelated files, user edits, wallpapers, ~/.local/share/nvim"
 
     local confirm_default="n"
     [[ "$NON_INTERACTIVE" == true ]] && confirm_default="y"
-    if ! ui_confirm "Back up modified files and remove these configurations?" "$confirm_default" "$NON_INTERACTIVE"; then
+    if ! ui_confirm "Back up and remove verified Minimal Arch files?" "$confirm_default" "$NON_INTERACTIVE"; then
         info "Removal cancelled."
         return 1
     fi
 
-    if [[ "$DRY_RUN" == false ]] && (( ${#unique_paths[@]} > 0 || ${#blocks_to_strip[@]} > 0 )); then
-        mkdir -p "$backup_dir"
-        : > "$backup_dir/manifest.tsv"
+    if [[ "$DRY_RUN" == false ]] && (( ${#unique_files[@]} > 0 || ${#blocks_to_strip[@]} > 0 )); then
+        mkdir -p "$backup_dir" || error "Failed to create pre-uninstall backup directory: $backup_dir"
+        : > "$backup_dir/manifest.tsv" || error "Failed to initialize backup manifest: $backup_dir/manifest.tsv"
+
+        # Pass 1: Back up EVERY verified file and marked-block file before deleting or modifying anything
+        for p in "${unique_files[@]}"; do
+            local rel
+            if [[ "$p" == "$HOME/"* ]]; then
+                rel="${p#"$HOME/"}"
+            else
+                rel="_external/${p#/}"
+            fi
+            mkdir -p "$(dirname "$backup_dir/$rel")" || error "Failed to create backup parent for $p"
+            rm -rf -- "$backup_dir/$rel"
+            cp -a -- "$p" "$backup_dir/$rel" || error "Failed to back up $p; aborting uninstall before deleting any files."
+            if [[ "$p" == "$HOME/"* ]]; then
+                printf 'file\t%s\n' "$rel" >> "$backup_dir/manifest.tsv"
+            fi
+        done
+
+        local blk bf bb _be rel_blk
+        for blk in "${blocks_to_strip[@]}"; do
+            IFS=$'\t' read -r bf bb _be <<< "$blk"
+            [[ -f "$bf" ]] || continue
+            grep -qF -- "$bb" "$bf" || continue
+            if [[ "$bf" == "$HOME/"* ]]; then
+                rel_blk="${bf#"$HOME/"}"
+            else
+                rel_blk="_external/${bf#/}"
+            fi
+            if [[ ! -e "$backup_dir/$rel_blk" ]]; then
+                mkdir -p "$(dirname "$backup_dir/$rel_blk")" || error "Failed to create backup parent for $bf"
+                cp -a -- "$bf" "$backup_dir/$rel_blk" || error "Failed to back up $bf; aborting uninstall before modifying any files."
+                [[ "$bf" == "$HOME/"* ]] && printf 'file\t%s\n' "$rel_blk" >> "$backup_dir/manifest.tsv"
+            fi
+        done
     fi
 
+    # Pass 2: Safe to delete ONLY verified files now that all pre-uninstall backups succeeded
     local removed_count=0
-    for p in "${unique_paths[@]}"; do
+    for p in "${unique_files[@]}"; do
         if [[ "$DRY_RUN" == true ]]; then
-            info "[dry-run] Would back up & remove $p"
+            info "[dry-run] Would back up & remove verified file $p"
             ((removed_count++)) || true
             continue
         fi
-        # Back up before deleting
-        if [[ "$p" == "$HOME/"* ]]; then
-            local rel="${p#"$HOME/"}"
-            mkdir -p "$(dirname "$backup_dir/$rel")"
-            cp -a -- "$p" "$backup_dir/$rel" 2>/dev/null || true
-            if [[ -d "$p" && ! -L "$p" ]]; then
-                printf 'dir\t%s\n' "$rel" >> "$backup_dir/manifest.tsv"
-            else
-                printf 'file\t%s\n' "$rel" >> "$backup_dir/manifest.tsv"
-            fi
-        fi
 
-        # Special handling: if hyprland is removed while lock_idle remains installed, preserve lock/idle files
-        if [[ "$p" == "$CONFIG_HOME/hypr/hyprland.lua" || "$p" == "$CONFIG_HOME/hypr/modules" || "$p" == "$CONFIG_HOME/hypr/scripts" ]]; then
-            rm -rf -- "$p"
-        else
-            rm -rf -- "$p"
-        fi
+        rm -f -- "$p"
         success "Removed $p"
         ((removed_count++)) || true
     done
@@ -308,11 +390,22 @@ PY
         strip_marked_block "$bf" "$bb" "$be" "$backup_dir"
     done
 
+    # Pass 3: Remove owned directories ONLY if they are verified as created by Minimal Arch AND completely empty
+    if (( ${#unique_dirs[@]} > 0 )); then
+        while IFS= read -r p; do
+            [[ -n "$p" ]] || continue
+            is_safe_path "$p" || continue
+            if [[ "$DRY_RUN" == true ]]; then
+                info "[dry-run] Would remove directory $p if empty"
+                continue
+            fi
+            if [[ -d "$p" && ! -L "$p" ]] && [[ -z "$(ls -A -- "$p" 2>/dev/null || true)" ]]; then
+                rmdir -- "$p" && success "Removed empty directory $p"
+            fi
+        done < <(printf '%s\n' "${unique_dirs[@]}" | awk '{ print length($0) "\t" $0 }' | sort -rn | cut -f2-)
+    fi
+
     if [[ "$DRY_RUN" == false ]]; then
-        # Clean empty ~/.config/hypr only if completely empty
-        if [[ -d "$CONFIG_HOME/hypr" ]] && [[ -z "$(ls -A "$CONFIG_HOME/hypr" 2>/dev/null || true)" ]]; then
-            rmdir "$CONFIG_HOME/hypr" 2>/dev/null || true
-        fi
         for cid in "${comps[@]}"; do
             [[ "$cid" == "quickshell" ]] && restore_omarchy_bar_if_needed
             [[ -x "$MANIFEST_CTL" ]] && "$MANIFEST_CTL" remove-component "$cid"
@@ -339,7 +432,7 @@ compute_and_remove_packages() {
     local analysis
     analysis="$(
         python3 - "$MANIFEST_PATH" "$REGISTRY_PATH" "$PACMAN_BIN" "$comp_filter" <<'PY'
-import json, subprocess, sys
+import json, os, subprocess, sys
 
 man_path, reg_path, pacman_bin, comp_filter = sys.argv[1:5]
 filter_set = {c.strip() for c in comp_filter.split(",") if c.strip()} if comp_filter else None
@@ -349,7 +442,8 @@ PROTECTED = {
     "systemd", "glibc", "bash", "zsh", "git", "sudo", "pacman", "yay", "paru",
     "networkmanager", "pipewire", "pipewire-pulse", "pipewire-alsa", "wireplumber",
     "bluez", "bluez-utils", "noto-fonts", "noto-fonts-emoji", "curl", "unzip",
-    "python", "jq", "xdg-utils", "nautilus"
+    "python", "jq", "xdg-utils", "nautilus", "gum", "openssh", "vim", "mesa",
+    "wayland", "seatd"
 }
 
 with open(man_path, "r", encoding="utf-8") as f:
@@ -368,9 +462,6 @@ remaining_comps = {
 }
 
 reg_pkgs_by_comp = {}
-if os.path.isfile(reg_path) if "os" in globals() else False:
-    pass
-import os
 if os.path.isfile(reg_path):
     with open(reg_path, "r", encoding="utf-8") as rf:
         for c in json.load(rf).get("components", []):
@@ -534,15 +625,9 @@ action_restore_backup() {
         return 0
     fi
 
-    if [[ "$DRY_RUN" == false ]]; then
-        ./scripts/backup.sh --reason pre-restore --with-nvim >/dev/null 2>&1 || true
-    else
-        info "[dry-run] Would snapshot current modified configs before restore."
-    fi
-
     RESTORE_ARGS=(--restore "$target_backup")
     [[ "$DRY_RUN" == true ]] && RESTORE_ARGS+=(--dry-run)
-    ./scripts/backup.sh "${RESTORE_ARGS[@]}"
+    ./scripts/backup.sh "${RESTORE_ARGS[@]}" || error "Backup restore failed; existing configurations preserved."
     success "Configuration restore finished."
 }
 
@@ -612,7 +697,22 @@ case "$CLI_ACTION" in
     component)
         SELECTED_COMPS=()
         if [[ -n "$CLI_COMPONENTS" ]]; then
-            IFS=',' read -ra SELECTED_COMPS <<< "$CLI_COMPONENTS"
+            IFS=',' read -ra _raw_comps <<< "$CLI_COMPONENTS"
+            local_cid=""
+            for local_cid in "${_raw_comps[@]}"; do
+                local_cid="${local_cid//[[:space:]]/}"
+                [[ -n "$local_cid" ]] || continue
+                valid_cid=false
+                for known in "${ALL_COMPONENT_IDS[@]}"; do
+                    if [[ "$local_cid" == "$known" ]]; then
+                        valid_cid=true
+                        break
+                    fi
+                done
+                [[ "$valid_cid" == true ]] || error "Unknown component ID '$local_cid' in --component (valid: ${ALL_COMPONENT_IDS[*]})."
+                SELECTED_COMPS+=("$local_cid")
+            done
+            (( ${#SELECTED_COMPS[@]} > 0 )) || error "--component requires at least one valid component ID."
         else
             # Build interactive checklist with live [installed] badges
             MENU_LABELS=()

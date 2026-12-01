@@ -23,25 +23,50 @@ check_file() {
     fi
 }
 
+MANIFEST_PATH="${XDG_STATE_HOME:-$HOME/.local/state}/minimal-arch/manifest.json"
+MANIFEST_CTL="$SCRIPT_DIR/scripts/manifest.sh"
+
+is_comp_active() {
+    local cid="$1"
+    [[ ! -f "$MANIFEST_PATH" ]] && return 0
+    "$MANIFEST_CTL" components 2>/dev/null | grep -qx "$cid"
+}
+
 log "Validating installed files and syntax..."
 
-check_file "$CONFIG_HOME/hypr/hyprland.lua"
-check_file "$CONFIG_HOME/hypr/hyprlock.conf"
-check_file "$CONFIG_HOME/hypr/hypridle.conf"
-check_file "$CONFIG_HOME/hypr/scripts/launch-app.sh"
-check_file "$CONFIG_HOME/hypr/scripts/screenshot.sh"
-check_file "$CONFIG_HOME/hypr/scripts/battery-status.sh"
-check_file "$CONFIG_HOME/quickshell/shell.qml"
-check_file "$CONFIG_HOME/quickshell/themes/colors.json"
-check_file "$CONFIG_HOME/matugen/config.toml"
-check_file "$CONFIG_HOME/rofi/config.rasi"
-check_file "$CONFIG_HOME/kitty/kitty.conf"
-check_file "$CONFIG_HOME/swaync/config.json"
-check_file "$CONFIG_HOME/swaync/style.css"
-check_file "$CONFIG_HOME/zsh/zshrc"
-check_file "$CONFIG_HOME/themes/presets.json"
-check_file "$LOCAL_BIN/theme-ctl"
-check_file "$LOCAL_BIN/wallpaper.sh"
+if is_comp_active "hyprland"; then
+    check_file "$CONFIG_HOME/hypr/hyprland.lua"
+    check_file "$CONFIG_HOME/hypr/scripts/launch-app.sh"
+    check_file "$CONFIG_HOME/hypr/scripts/screenshot.sh"
+    check_file "$CONFIG_HOME/hypr/scripts/battery-status.sh"
+fi
+if is_comp_active "lock_idle"; then
+    check_file "$CONFIG_HOME/hypr/hyprlock.conf"
+    check_file "$CONFIG_HOME/hypr/hypridle.conf"
+fi
+if is_comp_active "quickshell"; then
+    check_file "$CONFIG_HOME/quickshell/shell.qml"
+    check_file "$CONFIG_HOME/quickshell/themes/colors.json"
+fi
+if is_comp_active "themes"; then
+    check_file "$CONFIG_HOME/matugen/config.toml"
+    check_file "$CONFIG_HOME/themes/presets.json"
+    check_file "$LOCAL_BIN/theme-ctl"
+    check_file "$LOCAL_BIN/wallpaper.sh"
+fi
+if is_comp_active "rofi"; then
+    check_file "$CONFIG_HOME/rofi/config.rasi"
+fi
+if is_comp_active "kitty"; then
+    check_file "$CONFIG_HOME/kitty/kitty.conf"
+fi
+if is_comp_active "swaync"; then
+    check_file "$CONFIG_HOME/swaync/config.json"
+    check_file "$CONFIG_HOME/swaync/style.css"
+fi
+if is_comp_active "zsh"; then
+    check_file "$CONFIG_HOME/zsh/zshrc"
+fi
 
 MINIMAL_NVIM_ACTIVE=false
 if [[ -f "$CONFIG_HOME/nvim/lua/config/theme.lua" ]]; then
@@ -67,7 +92,12 @@ if [[ -x "$LOCAL_BIN/theme-ctl" ]]; then
 fi
 
 if command -v jq >/dev/null 2>&1; then
-    for jf in "$CONFIG_HOME/quickshell/themes/colors.json" "$CONFIG_HOME/themes/presets.json" "$CONFIG_HOME/themes/wallpapers.json" "$CONFIG_HOME/swaync/config.json"; do
+    for jf in \
+        "$(is_comp_active quickshell && echo "$CONFIG_HOME/quickshell/themes/colors.json")" \
+        "$(is_comp_active themes && echo "$CONFIG_HOME/themes/presets.json")" \
+        "$(is_comp_active themes && echo "$CONFIG_HOME/themes/wallpapers.json")" \
+        "$(is_comp_active swaync && echo "$CONFIG_HOME/swaync/config.json")"; do
+        [[ -n "$jf" ]] || continue
         if jq empty "$jf" >/dev/null 2>&1; then
             success "Valid JSON: $jf"
         else
@@ -124,7 +154,7 @@ if [[ "$MINIMAL_NVIM_ACTIVE" == true ]] && command -v nvim >/dev/null 2>&1; then
     fi
 fi
 
-if command -v zsh >/dev/null 2>&1; then
+if is_comp_active "zsh" && command -v zsh >/dev/null 2>&1; then
     if zsh -n "$CONFIG_HOME/zsh/zshrc" >/dev/null 2>&1; then
         success "Zsh syntax valid."
     else
@@ -141,7 +171,7 @@ for candidate in qmllint /usr/lib/qt6/bin/qmllint; do
     fi
 done
 
-if [[ -n "$QMLLINT" ]]; then
+if is_comp_active "quickshell" && [[ -n "$QMLLINT" ]]; then
     if "$QMLLINT" -I /usr/lib/qt6/qml "$CONFIG_HOME/quickshell/shell.qml" >/dev/null 2>&1; then
         success "QuickShell QML lint passed."
     else

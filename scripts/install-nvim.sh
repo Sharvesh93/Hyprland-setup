@@ -23,13 +23,18 @@ MIN_NVIM_VERSION="0.11.0"
 
 while (( $# > 0 )); do
     case "$1" in
-        --mode) NVIM_MODE="$2"; shift 2 ;;
+        --mode) require_arg "$1" "$#" "${2:-}"; NVIM_MODE="$2"; shift 2 ;;
         --non-interactive) NON_INTERACTIVE=true; shift ;;
         --dry-run) DRY_RUN=true; shift ;;
         --sync-plugins) SYNC_PLUGINS=true; shift ;;
         *) error "Unknown option for install-nvim.sh: $1" ;;
     esac
 done
+
+case "$NVIM_MODE" in
+    auto|replace|preserve|skip) ;;
+    *) error "Invalid --mode for install-nvim.sh: '$NVIM_MODE' (expected auto, replace, preserve, or skip)" ;;
+esac
 
 [[ -d "$SOURCE_NVIM" ]] || error "Source Neovim config not found: $SOURCE_NVIM"
 
@@ -120,6 +125,13 @@ if [[ "$ACTION" == "auto" ]]; then
     fi
 fi
 
+NVIM_TRACK_TMP="$(mktemp -d)"
+trap 'rm -rf -- "$NVIM_TRACK_TMP"' EXIT
+NVIM_FILES="$NVIM_TRACK_TMP/nvim.files"
+NVIM_DIRS="$NVIM_TRACK_TMP/nvim.dirs"
+: > "$NVIM_FILES"
+: > "$NVIM_DIRS"
+
 case "$ACTION" in
     skip)
         info "Keeping existing ~/.config/nvim untouched."
@@ -129,8 +141,7 @@ case "$ACTION" in
         if [[ "$DRY_RUN" == true ]]; then
             info "[dry-run] Would merge missing files into $TARGET_NVIM"
         else
-            mkdir -p "$TARGET_NVIM"
-            cp -an "$SOURCE_NVIM/." "$TARGET_NVIM/"
+            deploy_tracked "preserve" "$SOURCE_NVIM" "$TARGET_NVIM" "$NVIM_FILES" "$NVIM_DIRS"
             success "Merged missing LazyVim files into $TARGET_NVIM (existing files preserved)."
         fi
         ;;
@@ -138,17 +149,16 @@ case "$ACTION" in
         if [[ -e "$TARGET_NVIM" || -L "$TARGET_NVIM" ]]; then
             local_backup_args=(--with-nvim)
             [[ "$DRY_RUN" == true ]] && local_backup_args+=(--dry-run)
-            "$SCRIPT_DIR/scripts/backup.sh" "${local_backup_args[@]}"
+            "$SCRIPT_DIR/scripts/backup.sh" "${local_backup_args[@]}" || error "Backup of existing Neovim configuration failed; aborting replacement."
         fi
 
         if [[ "$DRY_RUN" == true ]]; then
             info "[dry-run] Would install Minimal Arch LazyVim to $TARGET_NVIM (preserving $DATA_NVIM)"
         else
-            mkdir -p "$TARGET_NVIM"
             # Remove only obsolete files when replacing with explicit backup already taken,
             # while never touching ~/.local/share/nvim or ~/.local/state/nvim.
             rm -rf -- "$TARGET_NVIM/lua/config/transparency.lua" "$TARGET_NVIM/lua/plugins/git.lua" "$TARGET_NVIM/lazy-lock.json" 2>/dev/null || true
-            cp -a "$SOURCE_NVIM/." "$TARGET_NVIM/"
+            deploy_tracked "replace" "$SOURCE_NVIM" "$TARGET_NVIM" "$NVIM_FILES" "$NVIM_DIRS"
             success "Installed Minimal Arch LazyVim to $TARGET_NVIM (user data & plugin state preserved)."
         fi
         ;;
@@ -158,7 +168,7 @@ case "$ACTION" in
 esac
 
 if [[ "$DRY_RUN" == false && -x "$SCRIPT_DIR/scripts/manifest.sh" ]]; then
-    "$SCRIPT_DIR/scripts/manifest.sh" record-component "neovim" "$ACTION" >/dev/null 2>&1 || true
+    "$SCRIPT_DIR/scripts/manifest.sh" record-ownership "neovim" "$ACTION" "$NVIM_FILES" "$NVIM_DIRS" >/dev/null
 fi
 
 if [[ "$SYNC_PLUGINS" == true && "$DRY_RUN" == false ]] && command -v nvim >/dev/null 2>&1; then

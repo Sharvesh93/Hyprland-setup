@@ -104,3 +104,77 @@ confirm_prompt() {
     ans="${ans:-$default}"
     [[ "${ans,,}" == "y" || "${ans,,}" == "yes" ]]
 }
+
+require_arg() {
+    local opt="$1"
+    local argc="$2"
+    local val="${3:-}"
+    if (( argc < 2 )) || [[ -z "$val" || "$val" == -* ]]; then
+        error "Option '$opt' requires a valid value (use --help for usage)."
+    fi
+}
+
+# Deploy files/symlinks from src to dst while logging newly created dirs and written files.
+deploy_tracked() {
+    local mode="$1" src="$2" dst="$3" files_list="$4" dirs_list="$5"
+    command -v python3 >/dev/null 2>&1 || error "python3 is required for tracked deployment."
+    python3 - "$mode" "$src" "$dst" "$files_list" "$dirs_list" <<'PY'
+import os, shutil, sys
+
+mode, src, dst, files_out, dirs_out = sys.argv[1:6]
+written_files = []
+created_dirs = []
+
+def ensure_dir(path):
+    if not path or os.path.lexists(path):
+        return
+    parent = os.path.dirname(path)
+    if parent and parent != path:
+        ensure_dir(parent)
+    os.makedirs(path, exist_ok=True)
+    created_dirs.append(path)
+
+def copy_entry(s, d):
+    if mode == "preserve" and os.path.lexists(d):
+        return
+    ensure_dir(os.path.dirname(d))
+    if os.path.islink(s):
+        if os.path.lexists(d):
+            os.unlink(d)
+        os.symlink(os.readlink(s), d)
+    else:
+        if os.path.islink(d):
+            os.unlink(d)
+        shutil.copy2(s, d)
+    written_files.append(d)
+
+if os.path.isdir(src) and not os.path.islink(src):
+    ensure_dir(dst)
+    for root, dirs, files in os.walk(src, followlinks=False):
+        dirs.sort()
+        files.sort()
+        rel_root = os.path.relpath(root, src)
+        dst_root = dst if rel_root == "." else os.path.join(dst, rel_root)
+        ensure_dir(dst_root)
+        for dn in dirs:
+            s_sub = os.path.join(root, dn)
+            d_sub = os.path.join(dst_root, dn)
+            if os.path.islink(s_sub):
+                copy_entry(s_sub, d_sub)
+            else:
+                ensure_dir(d_sub)
+        for fn in files:
+            copy_entry(os.path.join(root, fn), os.path.join(dst_root, fn))
+else:
+    copy_entry(src, dst)
+
+if written_files:
+    with open(files_out, "a", encoding="utf-8") as f:
+        for p in written_files:
+            f.write(p + "\n")
+if created_dirs:
+    with open(dirs_out, "a", encoding="utf-8") as f:
+        for d in created_dirs:
+            f.write(d + "\n")
+PY
+}

@@ -122,8 +122,8 @@ apply_wallpaper_backend() {
 
     # Only drive Wayland wallpaper backends inside an active Wayland session.
     if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
-        # If Omarchy's shell background layer is active, keep it synchronized too.
-        if pgrep -f "/usr/share/omarchy/shell" >/dev/null 2>&1 && command -v omarchy-theme-bg-set >/dev/null 2>&1; then
+        # Optional Omarchy desktop background synchronization if present
+        if [[ "${MINIMAL_SKIP_OMARCHY:-0}" != "1" && -d /usr/share/omarchy ]] && pgrep -f "/usr/share/omarchy/shell" >/dev/null 2>&1 && command -v omarchy-theme-bg-set >/dev/null 2>&1; then
             omarchy-theme-bg-set "$wallpaper" >/dev/null 2>&1 || true
         fi
 
@@ -338,31 +338,70 @@ validate_staged_outputs() {
 
 commit_staged_outputs() {
     local stage_dir="$1"
+    local manifest_json="$STATE_DIR/manifest.json"
+    local manifest_ctl=""
+    if [[ -x "$REPO_ROOT/scripts/manifest.sh" ]]; then
+        manifest_ctl="$REPO_ROOT/scripts/manifest.sh"
+    elif [[ -f "$manifest_json" ]] && command -v python3 >/dev/null 2>&1; then
+        local recorded_repo
+        recorded_repo="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("repo_path",""))' "$manifest_json" 2>/dev/null || true)"
+        [[ -n "$recorded_repo" && -x "$recorded_repo/scripts/manifest.sh" ]] && manifest_ctl="$recorded_repo/scripts/manifest.sh"
+    fi
 
-    mkdir -p \
-        "$MATUGEN_GENERATED" \
-        "$CONFIG_HOME/nvim/lua/generated" \
-        "$CONFIG_HOME/quickshell/themes" \
-        "$CONFIG_HOME/hypr" \
-        "$CONFIG_HOME/rofi" \
-        "$CONFIG_HOME/swaync" \
-        "$CONFIG_HOME/gtk-3.0" \
-        "$CONFIG_HOME/gtk-4.0" \
-        "$CONFIG_HOME/zsh" \
-        "$STATE_DIR"
+    record_gen() {
+        local cid="$1" path="$2"
+        if [[ -n "$manifest_ctl" && -f "$manifest_json" ]]; then
+            "$manifest_ctl" record-file "$cid" "$path" >/dev/null 2>&1 || true
+        fi
+    }
 
-    install -m 644 "$stage_dir/kitty.conf" "$MATUGEN_GENERATED/kitty.conf"
-    install -m 644 "$stage_dir/nvim-colors.lua" "$CONFIG_HOME/nvim/lua/generated/colors.lua"
-    install -m 644 "$stage_dir/Colors.qml" "$CONFIG_HOME/quickshell/themes/Colors.qml"
-    install -m 644 "$stage_dir/colors.json" "$CONFIG_HOME/quickshell/themes/colors.json"
-    install -m 644 "$stage_dir/hypr-colors.conf" "$CONFIG_HOME/hypr/colors.conf"
-    install -m 644 "$stage_dir/hypr-colors.lua" "$CONFIG_HOME/hypr/colors.lua"
-    install -m 644 "$stage_dir/rofi.rasi" "$MATUGEN_GENERATED/rofi.rasi"
-    install -m 644 "$stage_dir/rofi-wallpaper.rasi" "$CONFIG_HOME/rofi/wallpaper-select.rasi"
-    install -m 644 "$stage_dir/swaync-colors.css" "$CONFIG_HOME/swaync/colors.css"
-    install -m 644 "$stage_dir/gtk-colors.css" "$CONFIG_HOME/gtk-3.0/colors.css"
-    install -m 644 "$stage_dir/gtk-colors.css" "$CONFIG_HOME/gtk-4.0/colors.css"
-    install -m 644 "$stage_dir/zsh-theme.zsh" "$CONFIG_HOME/zsh/theme.zsh"
+    mkdir -p "$STATE_DIR"
+
+    if [[ -d "$CONFIG_HOME/matugen" || -d "$MATUGEN_GENERATED" ]]; then
+        mkdir -p "$MATUGEN_GENERATED"
+        install -m 644 "$stage_dir/kitty.conf" "$MATUGEN_GENERATED/kitty.conf"
+        install -m 644 "$stage_dir/rofi.rasi" "$MATUGEN_GENERATED/rofi.rasi"
+        record_gen "themes" "$MATUGEN_GENERATED/kitty.conf"
+        record_gen "themes" "$MATUGEN_GENERATED/rofi.rasi"
+    fi
+    if [[ -d "$CONFIG_HOME/nvim" ]]; then
+        mkdir -p "$CONFIG_HOME/nvim/lua/generated"
+        install -m 644 "$stage_dir/nvim-colors.lua" "$CONFIG_HOME/nvim/lua/generated/colors.lua"
+        record_gen "neovim" "$CONFIG_HOME/nvim/lua/generated/colors.lua"
+    fi
+    if [[ -d "$CONFIG_HOME/quickshell" ]]; then
+        mkdir -p "$CONFIG_HOME/quickshell/themes"
+        install -m 644 "$stage_dir/Colors.qml" "$CONFIG_HOME/quickshell/themes/Colors.qml"
+        install -m 644 "$stage_dir/colors.json" "$CONFIG_HOME/quickshell/themes/colors.json"
+        record_gen "quickshell" "$CONFIG_HOME/quickshell/themes/Colors.qml"
+        record_gen "quickshell" "$CONFIG_HOME/quickshell/themes/colors.json"
+    fi
+    if [[ -d "$CONFIG_HOME/hypr" ]]; then
+        install -m 644 "$stage_dir/hypr-colors.conf" "$CONFIG_HOME/hypr/colors.conf"
+        install -m 644 "$stage_dir/hypr-colors.lua" "$CONFIG_HOME/hypr/colors.lua"
+        record_gen "hyprland" "$CONFIG_HOME/hypr/colors.conf"
+        record_gen "hyprland" "$CONFIG_HOME/hypr/colors.lua"
+    fi
+    if [[ -d "$CONFIG_HOME/rofi" ]]; then
+        install -m 644 "$stage_dir/rofi-wallpaper.rasi" "$CONFIG_HOME/rofi/wallpaper-select.rasi"
+        record_gen "rofi" "$CONFIG_HOME/rofi/wallpaper-select.rasi"
+    fi
+    if [[ -d "$CONFIG_HOME/swaync" ]]; then
+        install -m 644 "$stage_dir/swaync-colors.css" "$CONFIG_HOME/swaync/colors.css"
+        record_gen "swaync" "$CONFIG_HOME/swaync/colors.css"
+    fi
+    if [[ -d "$CONFIG_HOME/gtk-3.0" ]]; then
+        install -m 644 "$stage_dir/gtk-colors.css" "$CONFIG_HOME/gtk-3.0/colors.css"
+        record_gen "gtk_fonts" "$CONFIG_HOME/gtk-3.0/colors.css"
+    fi
+    if [[ -d "$CONFIG_HOME/gtk-4.0" ]]; then
+        install -m 644 "$stage_dir/gtk-colors.css" "$CONFIG_HOME/gtk-4.0/colors.css"
+        record_gen "gtk_fonts" "$CONFIG_HOME/gtk-4.0/colors.css"
+    fi
+    if [[ -d "$CONFIG_HOME/zsh" ]]; then
+        install -m 644 "$stage_dir/zsh-theme.zsh" "$CONFIG_HOME/zsh/theme.zsh"
+        record_gen "zsh" "$CONFIG_HOME/zsh/theme.zsh"
+    fi
 }
 
 reload_components() {
