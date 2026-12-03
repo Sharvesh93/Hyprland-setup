@@ -1,8 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Mac-inspired liquid-glass Control Center tile with circular icon badge,
-// neutral silver hover illumination, restrained cool-blue active state, and balanced typography.
+// Flat matte-black Control Center tile with circular icon badge and subtle dark-grey borders.
 Rectangle {
     id: root
 
@@ -24,11 +23,11 @@ Rectangle {
         ? theme.glassTilePressed
         : (hovered
             ? theme.glassTileHover
-            : (active ? Qt.rgba(1, 1, 1, 0.085) : theme.glassTile))
+            : (active ? theme.glassHighlight : theme.glassTile))
     border.width: 1
     border.color: hovered
-        ? Qt.rgba(1, 1, 1, 0.28)
-        : (active ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.13))
+        ? theme.glassRimBright
+        : (active ? theme.glassBorder : theme.glassRimSoft)
     clip: true
 
     Behavior on color {
@@ -36,25 +35,6 @@ Rectangle {
     }
     Behavior on border.color {
         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-    }
-
-    // Subtle top edge glass specular reflection
-    Rectangle {
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: 1
-        height: 16
-        radius: Math.max(4, root.radius - 1)
-        opacity: root.hovered ? 0.75 : (root.active ? 0.55 : 0.35)
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.12) }
-            GradientStop { position: 1.0; color: "transparent" }
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-        }
     }
 
     RowLayout {
@@ -68,15 +48,15 @@ Rectangle {
             NumberAnimation { duration: 110; easing.type: Easing.OutQuad }
         }
 
-        // Circular Control Center icon badge (restrained cool blue when active, neutral glass when off)
+        // Circular Control Center icon badge
         Rectangle {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
             radius: 16
-            color: root.active ? root.theme.primary : Qt.rgba(1, 1, 1, 0.09)
+            color: root.active ? root.theme.primary : "#1e212a"
             border.width: 1
-            border.color: root.active ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(1, 1, 1, 0.12)
+            border.color: root.active ? root.theme.accentBorder : root.theme.glassBorder
 
             Behavior on color {
                 ColorAnimation { duration: root.motion.colorDuration; easing.type: root.motion.hoverEasing }
@@ -112,7 +92,7 @@ Rectangle {
             Text {
                 visible: root.subtitle !== ""
                 text: root.subtitle
-                color: root.active ? root.theme.textSecondary : Qt.rgba(root.theme.textSecondary.r, root.theme.textSecondary.g, root.theme.textSecondary.b, 0.80)
+                color: root.active ? root.theme.textSecondary : "#7f848f"
                 font.family: root.motion.fontFamily
                 font.pixelSize: 11
                 font.weight: Font.Normal

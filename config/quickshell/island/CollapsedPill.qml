@@ -58,10 +58,10 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             radius: 11
             color: pressed
-                ? Qt.rgba(1, 1, 1, 0.16)
+                ? root.theme.glassTilePressed
                 : (hovered ? root.theme.glassHighlight : "transparent")
             border.width: 1
-            border.color: hovered ? Qt.rgba(1, 1, 1, 0.24) : "transparent"
+            border.color: hovered ? root.theme.glassBorder : "transparent"
             clip: true
 
             Behavior on color {
@@ -94,12 +94,12 @@ Item {
             }
         }
 
-        // Crisp silver hairline divider
+        // Crisp hairline divider
         Rectangle {
             Layout.preferredWidth: 1
             Layout.preferredHeight: 12
             Layout.alignment: Qt.AlignVCenter
-            color: Qt.rgba(1, 1, 1, 0.16)
+            color: root.theme.glassBorder
         }
 
         // Clock & shortened date (opens Control Center)
@@ -116,12 +116,12 @@ Item {
             onClicked: root.togglePanel("settings")
         }
 
-        // Crisp silver hairline divider
+        // Crisp hairline divider
         Rectangle {
             Layout.preferredWidth: 1
             Layout.preferredHeight: 12
             Layout.alignment: Qt.AlignVCenter
-            color: Qt.rgba(1, 1, 1, 0.16)
+            color: root.theme.glassBorder
         }
 
         // Volume level & mute state (fixed-width label prevents pill jitter; wheel adjusts, right-click mutes)
@@ -204,12 +204,8 @@ Item {
                 if (root.system.batteryFullyCharged || root.system.batteryThreshold) return root.theme.batteryFull
                 return root.theme.textPrimary
             }
-            customBg: root.system.batteryCritical
-                ? Qt.rgba(root.theme.critical.r, root.theme.critical.g, root.theme.critical.b, 0.20)
-                : "transparent"
-            customBorder: root.system.batteryCritical
-                ? Qt.rgba(root.theme.critical.r, root.theme.critical.g, root.theme.critical.b, 0.52)
-                : "transparent"
+            customBg: root.system.batteryCritical ? "#2e1619" : "transparent"
+            customBorder: root.system.batteryCritical ? "#7a2f35" : "transparent"
             horizontalPadding: 8
             verticalPadding: 3
             iconSize: 13

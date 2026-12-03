@@ -16,6 +16,13 @@ Item {
     readonly property int preferredWidth: 640
     readonly property int preferredHeight: 336
 
+    function toFileUrl(filePath) {
+        if (!filePath) return ""
+        return "file://" + String(filePath).split("/").map(function(seg) {
+            return encodeURIComponent(seg)
+        }).join("/")
+    }
+
     readonly property var filteredWallpapers: {
         const list = root.theme.wallpapers || []
         const q = root.searchQuery.trim().toLowerCase()
@@ -198,7 +205,7 @@ Item {
                         ? root.theme.glassTilePressed
                         : (randMouse.containsMouse ? root.theme.glassTileHover : root.theme.glassTile)
                     border.width: 1
-                    border.color: randMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.14)
+                    border.color: randMouse.containsMouse ? root.theme.glassRimBright : root.theme.glassBorder
 
                     Text {
                         anchors.centerIn: parent
@@ -278,6 +285,11 @@ Item {
                     readonly property bool isCurrent: !!modelData.active || modelData.path === root.theme.currentWallpaper
                     readonly property bool isSelected: index === root.selectedIndex
                     readonly property bool hovered: thumbMouse.containsMouse
+                    readonly property string previewPath: {
+                        if (modelData.thumb && modelData.thumb !== "") return modelData.thumb
+                        const p = String(modelData.path || "")
+                        return /\.webp$/i.test(p) ? "" : p
+                    }
 
                     Rectangle {
                         anchors.fill: parent
@@ -290,15 +302,32 @@ Item {
                             ? root.theme.primary
                             : (isCurrent
                                 ? root.theme.batteryFull
-                                : (hovered ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(1, 1, 1, 0.14)))
+                                : (hovered ? root.theme.glassRimBright : root.theme.glassBorder))
 
                         Behavior on border.color {
                             ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
                         }
 
-                        Image {
+                        // Matte placeholder shown when preview is loading or unavailable
+                        Rectangle {
                             anchors.fill: parent
-                            source: encodeURI("file://" + modelData.path)
+                            visible: previewImage.status !== Image.Ready
+                            color: "#15171d"
+
+                            Text {
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -10
+                                text: "󰸉"
+                                color: "#4e5463"
+                                font.family: root.motion.iconFamily
+                                font.pixelSize: 24
+                            }
+                        }
+
+                        Image {
+                            id: previewImage
+                            anchors.fill: parent
+                            source: thumbDelegate.previewPath !== "" ? root.toFileUrl(thumbDelegate.previewPath) : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
@@ -306,22 +335,21 @@ Item {
                             sourceSize.height: 170
                         }
 
-                        // Subtle selection wash when keyboard-focused
-                        Rectangle {
-                            anchors.fill: parent
-                            color: Qt.rgba(root.theme.primary.r, root.theme.primary.g, root.theme.primary.b, isSelected ? 0.12 : 0.0)
-                            Behavior on color {
-                                ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-                            }
-                        }
-
-                        // Frosted glass bottom label bar
+                        // Matte dark bottom label bar
                         Rectangle {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             height: 24
-                            color: isSelected ? Qt.rgba(0.06, 0.09, 0.14, 0.78) : Qt.rgba(0, 0, 0, 0.56)
+                            color: isSelected ? "#1a202c" : "#111318"
+
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 1
+                                color: root.theme.glassBorder
+                            }
 
                             Text {
                                 anchors.fill: parent

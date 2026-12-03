@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Interactive glass pill button with neutral silver hover illumination, crisp typography,
-// subtle brightness lift, and smooth pressed state.
+// Flat matte-black pill button with subtle dark-grey border, neutral hover shade,
+// and clean pressed state.
 Rectangle {
     id: root
 
@@ -34,14 +34,14 @@ Rectangle {
     implicitHeight: Math.max(22, Math.ceil(contentRow.implicitHeight) + verticalPadding * 2)
     radius: height / 2
     color: active
-        ? (neutralChrome ? Qt.rgba(1, 1, 1, 0.16) : theme.accentSoft)
+        ? (neutralChrome ? theme.glassTileHover : theme.accentSoft)
         : (pressed
             ? theme.glassTilePressed
             : (hovered ? theme.glassHighlight : customBg))
     border.width: 1
     border.color: active
-        ? (neutralChrome ? Qt.rgba(1, 1, 1, 0.32) : theme.accentBorder)
-        : (hovered ? Qt.rgba(1, 1, 1, 0.22) : customBorder)
+        ? (neutralChrome ? theme.glassRimBright : theme.accentBorder)
+        : (hovered ? theme.glassBorder : customBorder)
     clip: true
 
     Behavior on color {
@@ -49,22 +49,6 @@ Rectangle {
     }
     Behavior on border.color {
         ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-    }
-
-    // Subtle frosted silver top highlight on hover/active
-    Rectangle {
-        anchors.fill: parent
-        radius: root.radius
-        opacity: root.active ? 0.70 : (root.hovered ? 0.55 : 0.0)
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.14) }
-            GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.03) }
-            GradientStop { position: 1.0; color: "transparent" }
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-        }
     }
 
     RowLayout {

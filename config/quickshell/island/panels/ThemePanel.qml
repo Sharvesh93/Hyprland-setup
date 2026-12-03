@@ -141,9 +141,9 @@ Item {
                         Layout.fillHeight: true
                         radius: root.motion.cardRadius
                         color: isSelected
-                            ? Qt.rgba(1, 1, 1, 0.14)
+                            ? root.theme.glassTilePressed
                             : (isCurrent
-                                ? Qt.rgba(1, 1, 1, 0.10)
+                                ? root.theme.glassHighlight
                                 : (cardMouse.pressed
                                     ? root.theme.glassTilePressed
                                     : (hovered ? root.theme.glassTileHover : root.theme.glassTile)))
@@ -152,7 +152,7 @@ Item {
                             ? root.theme.primary
                             : (isCurrent
                                 ? root.theme.accentBorder
-                                : (hovered ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.13)))
+                                : (hovered ? root.theme.glassRimBright : root.theme.glassRimSoft))
 
                         Behavior on color {
                             ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
@@ -166,25 +166,15 @@ Item {
                             anchors.margins: 8
                             spacing: 7
 
-                            // Mini glass surface preview
+                            // Mini matte surface preview
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 radius: 10
                                 color: card.bgSwatch
                                 border.width: 1
-                                border.color: Qt.rgba(1, 1, 1, 0.14)
+                                border.color: root.theme.glassBorder
                                 clip: true
-
-                                // Subtle specular reflection across preview card
-                                Rectangle {
-                                    anchors.fill: parent
-                                    gradient: Gradient {
-                                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
-                                        GradientStop { position: 0.45; color: "transparent" }
-                                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.18) }
-                                    }
-                                }
 
                                 // Mini floating pill preview
                                 Rectangle {
@@ -236,7 +226,7 @@ Item {
                                             radius: 5.5
                                             color: modelData
                                             border.width: 1
-                                            border.color: Qt.rgba(1, 1, 1, 0.22)
+                                            border.color: root.theme.glassRimBright
                                         }
                                     }
                                 }
@@ -280,7 +270,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 24
                 radius: 8
-                color: Qt.rgba(root.theme.error.r, root.theme.error.g, root.theme.error.b, 0.18)
+                color: "#261417"
                 border.width: 1
                 border.color: root.theme.error
 

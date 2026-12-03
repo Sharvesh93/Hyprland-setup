@@ -132,59 +132,6 @@ PanelWindow {
             }
         }
 
-        // Soft 3-tier outer depth shadow rings (alpha stays strictly <= 0.12 < ignore_alpha 0.14
-        // so Hyprland never blurs outside the rounded glass boundary; top corners flush with edge).
-        Rectangle {
-            anchors.left: islandShell.left
-            anchors.right: islandShell.right
-            anchors.top: islandShell.top
-            anchors.bottom: islandShell.bottom
-            anchors.leftMargin: -4
-            anchors.rightMargin: -4
-            anchors.bottomMargin: -4
-            topLeftRadius: 0
-            topRightRadius: 0
-            bottomLeftRadius: islandShell.cornerRadius + 4
-            bottomRightRadius: islandShell.cornerRadius + 4
-            color: "transparent"
-            border.width: 2
-            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.06 : 0.04)
-        }
-
-        Rectangle {
-            anchors.left: islandShell.left
-            anchors.right: islandShell.right
-            anchors.top: islandShell.top
-            anchors.bottom: islandShell.bottom
-            anchors.leftMargin: -2
-            anchors.rightMargin: -2
-            anchors.bottomMargin: -2
-            topLeftRadius: 0
-            topRightRadius: 0
-            bottomLeftRadius: islandShell.cornerRadius + 2
-            bottomRightRadius: islandShell.cornerRadius + 2
-            color: "transparent"
-            border.width: 2
-            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.09 : 0.07)
-        }
-
-        Rectangle {
-            anchors.left: islandShell.left
-            anchors.right: islandShell.right
-            anchors.top: islandShell.top
-            anchors.bottom: islandShell.bottom
-            anchors.leftMargin: -1
-            anchors.rightMargin: -1
-            anchors.bottomMargin: -1
-            topLeftRadius: 0
-            topRightRadius: 0
-            bottomLeftRadius: islandShell.cornerRadius + 1
-            bottomRightRadius: islandShell.cornerRadius + 1
-            color: "transparent"
-            border.width: 1
-            border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.12 : 0.10)
-        }
-
         GlassSurface {
             id: islandShell
             theme: islandWindow.theme
@@ -305,11 +252,11 @@ PanelWindow {
                     }
                 }
 
-                // Crisp hairline glass separator
+                // Crisp hairline separator
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
-                    color: Qt.rgba(1, 1, 1, 0.11)
+                    color: islandWindow.theme.glassBorder
                 }
 
                 // Active panel stack
