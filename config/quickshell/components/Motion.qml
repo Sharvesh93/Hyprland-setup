@@ -41,8 +41,8 @@ QtObject {
         "monospace"
     )
 
-    readonly property int pillHeight: 38
-    readonly property int pillRadius: 19
+    readonly property int pillHeight: 30
+    readonly property int pillRadius: 16
     readonly property int islandRadius: 24
     readonly property int cardRadius: 14
     readonly property int controlRadius: 10

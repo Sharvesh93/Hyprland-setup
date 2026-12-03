@@ -20,7 +20,7 @@ Scope {
     }
 
     readonly property string timeText: clock.date.toLocaleTimeString(Qt.locale(), "HH:mm")
-    readonly property string dateShort: clock.date.toLocaleDateString(Qt.locale(), "ddd dd MMM")
+    readonly property string dateShort: clock.date.toLocaleDateString(Qt.locale(), "ddd d")
     readonly property string dateLong: clock.date.toLocaleDateString(Qt.locale(), "dddd, dd MMMM")
 
     // Battery (UPower)
@@ -29,16 +29,20 @@ Scope {
     readonly property int batteryPercent: hasBattery
         ? Math.max(0, Math.min(100, Math.round(batDevice.percentage * 100)))
         : 100
-    readonly property bool batteryCharging: !!(batDevice && (
-        batDevice.state === UPowerDeviceState.Charging ||
-        batDevice.state === UPowerDeviceState.FullyCharged ||
-        batDevice.state === UPowerDeviceState.PendingCharge
-    ))
+    readonly property int batteryState: batDevice ? batDevice.state : UPowerDeviceState.Unknown
+    readonly property bool batteryCharging: !!(hasBattery && batteryState === UPowerDeviceState.Charging)
+    readonly property bool batteryFullyCharged: !!(hasBattery && batteryState === UPowerDeviceState.FullyCharged)
+    readonly property bool batteryThreshold: !!(hasBattery && batteryState === UPowerDeviceState.PendingCharge)
+    readonly property bool batteryPlugged: batteryCharging || batteryFullyCharged || batteryThreshold
+    readonly property bool batteryLow: !!(hasBattery && !batteryPlugged && batteryPercent <= 20 && batteryPercent > 10)
+    readonly property bool batteryCritical: !!(hasBattery && !batteryPlugged && batteryPercent <= 10)
     readonly property string batteryStateLabel: {
         if (!hasBattery) return "AC Power"
-        if (batDevice.state === UPowerDeviceState.FullyCharged) return "Full"
-        if (batDevice.state === UPowerDeviceState.Charging) return "Charging"
-        if (batDevice.state === UPowerDeviceState.PendingCharge) return "Threshold"
+        if (batteryFullyCharged) return "Full"
+        if (batteryCharging) return "Charging"
+        if (batteryThreshold) return "Full (Limit)"
+        if (batteryCritical) return "Critical"
+        if (batteryLow) return "Low"
         return "Discharging"
     }
     readonly property real batteryPowerWatts: hasBattery && batDevice.changeRate > 0
@@ -50,7 +54,7 @@ Scope {
         : 100
     readonly property string batteryTimeText: {
         if (!hasBattery) return "Plugged in"
-        const secs = batteryCharging ? batDevice.timeToFull : batDevice.timeToEmpty
+        const secs = batteryCharging ? batDevice.timeToFull : (batteryPlugged ? 0 : batDevice.timeToEmpty)
         if (!secs || secs <= 0) return batteryStateLabel
         const hrs = Math.floor(secs / 3600)
         const mins = Math.floor((secs % 3600) / 60)
@@ -59,7 +63,7 @@ Scope {
     }
     readonly property string batteryIcon: {
         if (!hasBattery) return "󰚥"
-        if (batDevice.state === UPowerDeviceState.FullyCharged) return "󰂅"
+        if (batteryFullyCharged || batteryThreshold) return "󰂅"
         if (batteryCharging) return "󰂄"
         if (batteryPercent >= 90) return "󰁹"
         if (batteryPercent >= 75) return "󰂁"
@@ -146,6 +150,10 @@ Scope {
         }
     }
 
+    function adjustVolume(deltaPct) {
+        setVolume(volumePercent + deltaPct)
+    }
+
     function setMicVolume(pct) {
         const clamped = Math.max(0, Math.min(100, Math.round(pct)))
         if (audioSource && audioSource.audio) {
@@ -169,9 +177,32 @@ Scope {
     // Bluetooth (Quickshell.Bluetooth)
     readonly property var btAdapter: Bluetooth.defaultAdapter
     readonly property bool btAvailable: !!btAdapter
+    readonly property bool btBlocked: !!(btAdapter && btAdapter.state === BluetoothAdapterState.Blocked)
     readonly property bool btEnabled: !!(btAdapter && btAdapter.enabled)
+    readonly property bool btPairable: !!(btAdapter && btAdapter.pairable)
     readonly property bool btDiscovering: !!(btAdapter && btAdapter.discovering)
-    readonly property var btDevices: Bluetooth.devices ? Bluetooth.devices.values : []
+    readonly property var btDevices: {
+        const raw = Bluetooth.devices ? Bluetooth.devices.values : []
+        const list = []
+        for (let i = 0; i < raw.length; i++) {
+            const d = raw[i]
+            if (!d) continue
+            // Hide un-paired devices without a resolved human-readable name to reduce BLE clutter
+            const hasName = !!(d.name && d.name !== d.address && d.name.replace(/[:-]/g, "") !== d.address.replace(/[:-]/g, ""))
+            if (d.connected || d.paired || d.pairing || hasName) {
+                list.push(d)
+            }
+        }
+        list.sort(function(a, b) {
+            if (a.connected !== b.connected) return a.connected ? -1 : 1
+            if (a.paired !== b.paired) return a.paired ? -1 : 1
+            if (a.pairing !== b.pairing) return a.pairing ? -1 : 1
+            const an = String(a.name || a.deviceName || a.address || "").toLowerCase()
+            const bn = String(b.name || b.deviceName || b.address || "").toLowerCase()
+            return an.localeCompare(bn)
+        })
+        return list
+    }
     readonly property int btConnectedCount: {
         let count = 0
         for (let i = 0; i < btDevices.length; i++) {
@@ -185,21 +216,73 @@ Scope {
         return "󰂯"
     }
 
+    function btDeviceIcon(device) {
+        if (!device) return "󰂯"
+        const icon = String(device.icon || "")
+        if (icon.indexOf("headset") !== -1 || icon.indexOf("headphone") !== -1) return "󰋋"
+        if (icon.indexOf("audio") !== -1 || icon.indexOf("speaker") !== -1) return "󰓃"
+        if (icon.indexOf("keyboard") !== -1) return "󰌌"
+        if (icon.indexOf("mouse") !== -1) return "󰍽"
+        if (icon.indexOf("gaming") !== -1 || icon.indexOf("input-gaming") !== -1) return "󰊴"
+        if (icon.indexOf("phone") !== -1) return "󰏲"
+        return device.connected ? "󰂱" : "󰂯"
+    }
+
     function toggleBluetooth() {
         if (!btAdapter) return
-        btAdapter.enabled = !btAdapter.enabled
+        if (btBlocked) {
+            runDetached(["rfkill", "unblock", "bluetooth"])
+        }
+        const next = !btAdapter.enabled
+        btAdapter.enabled = next
+        if (next) {
+            btAdapter.pairable = true
+        }
+    }
+
+    function setBtDiscovering(enabled) {
+        if (!btAdapter || !btAdapter.enabled) return
+        if (enabled && !btAdapter.pairable) {
+            btAdapter.pairable = true
+        }
+        if (btAdapter.discovering !== enabled) {
+            btAdapter.discovering = enabled
+        }
     }
 
     function toggleBtDiscovery() {
         if (!btAdapter || !btAdapter.enabled) return
-        btAdapter.discovering = !btAdapter.discovering
+        setBtDiscovering(!btAdapter.discovering)
     }
 
     function toggleBtDevice(device) {
         if (!device) return
-        if (device.connected) device.disconnect()
-        else if (device.paired) device.connect()
-        else device.pair()
+        if (device.pairing) {
+            device.cancelPair()
+        } else if (device.connected) {
+            device.disconnect()
+        } else if (device.paired) {
+            if (!device.trusted) device.trusted = true
+            device.connect()
+        } else {
+            if (btAdapter && !btAdapter.pairable) btAdapter.pairable = true
+            device.trusted = true
+            device.pair()
+        }
+    }
+
+    function toggleBtTrust(device) {
+        if (!device) return
+        device.trusted = !device.trusted
+    }
+
+    function forgetBtDevice(device) {
+        if (!device) return
+        device.forget()
+    }
+
+    function openBluetoothManager() {
+        runDetached(["blueman-manager"])
     }
 
     // Wi-Fi (NetworkManager via nmcli)
@@ -309,7 +392,7 @@ Scope {
 
     // Desktop actions
     function launchAppMenu() {
-        runDetached(["rofi", "-show", "drun"])
+        runDetached(["qs", "ipc", "call", "launcher", "toggle"])
     }
 
     function launchPowerMenu() {

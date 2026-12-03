@@ -38,21 +38,23 @@ Scope {
 
     // Liquid-glass optical tokens (clear obsidian/silver glass, paired with ignore_alpha = 0.14).
     // Avoids milky white wash in centers while concentrating reflections on curved edges & rims.
-    readonly property color glassBg: Qt.rgba(0.06, 0.07, 0.09, 0.20)
-    readonly property color glassElevated: Qt.rgba(0.06, 0.07, 0.09, 0.30)
+    readonly property color glassBg: Qt.rgba(0.06, 0.07, 0.10, 0.24)
+    readonly property color glassElevated: Qt.rgba(0.06, 0.07, 0.10, 0.34)
     readonly property color glassDepthTint: Qt.rgba(0.03, 0.04, 0.06, 0.16)
     readonly property color glassTile: Qt.rgba(1, 1, 1, 0.055)
     readonly property color glassTileHover: Qt.rgba(1, 1, 1, 0.105)
     readonly property color glassTilePressed: Qt.rgba(1, 1, 1, 0.14)
     readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.22)
-    readonly property color glassRimBright: Qt.rgba(1, 1, 1, 0.56)
-    readonly property color glassRimSoft: Qt.rgba(1, 1, 1, 0.11)
+    readonly property color glassRimBright: Qt.rgba(1, 1, 1, 0.54)
+    readonly property color glassRimSoft: Qt.rgba(1, 1, 1, 0.12)
     readonly property color glassHighlight: Qt.rgba(1, 1, 1, 0.11)
     readonly property color glassShadow: Qt.rgba(0, 0, 0, 0.34)
     readonly property color accentSoft: Qt.rgba(primary.r, primary.g, primary.b, 0.18)
     readonly property color accentBorder: Qt.rgba(primary.r, primary.g, primary.b, 0.48)
     readonly property color success: "#59c793"
-    readonly property color warning: "#c9b37e"
+    readonly property color batteryFull: "#7bd9b0"
+    readonly property color warning: "#e5b567"
+    readonly property color critical: "#ef6b73"
 
     property string activeThemeId: "graphite"
     property string currentWallpaper: ""

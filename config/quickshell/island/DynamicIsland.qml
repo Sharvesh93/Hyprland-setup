@@ -31,7 +31,9 @@ PanelWindow {
         currentPanel = panelId || "settings"
         focusRoot.forceActiveFocus()
         if (currentPanel === "wallpapers") {
-            wallpaperPanel.focusSearch()
+            wallpaperPanel.activateFocus()
+        } else if (currentPanel === "themes") {
+            themePanel.activateFocus()
         }
     }
 
@@ -87,15 +89,15 @@ PanelWindow {
         top: true
     }
     margins {
-        top: 6
+        top: 0
     }
 
-    // Extra side/bottom padding accommodates soft MultiEffect drop shadow without clipping.
+    // Extra side/bottom padding accommodates soft depth shadow rings without clipping.
     readonly property int shadowPad: 14
-    implicitWidth: Math.min(720, availableWidth + shadowPad * 2)
+    implicitWidth: Math.min(760, availableWidth + shadowPad * 2)
     implicitHeight: Math.min(480, availableHeight + shadowPad)
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: motion.pillHeight + 8
+    exclusiveZone: motion.pillHeight
     color: "transparent"
     surfaceFormat.opaque: false
 
@@ -131,29 +133,53 @@ PanelWindow {
         }
 
         // Soft 3-tier outer depth shadow rings (alpha stays strictly <= 0.12 < ignore_alpha 0.14
-        // so Hyprland never blurs outside the rounded glass boundary).
+        // so Hyprland never blurs outside the rounded glass boundary; top corners flush with edge).
         Rectangle {
-            anchors.fill: islandShell
-            anchors.margins: -4
-            radius: islandShell.radius + 4
+            anchors.left: islandShell.left
+            anchors.right: islandShell.right
+            anchors.top: islandShell.top
+            anchors.bottom: islandShell.bottom
+            anchors.leftMargin: -4
+            anchors.rightMargin: -4
+            anchors.bottomMargin: -4
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: islandShell.cornerRadius + 4
+            bottomRightRadius: islandShell.cornerRadius + 4
             color: "transparent"
             border.width: 2
             border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.06 : 0.04)
         }
 
         Rectangle {
-            anchors.fill: islandShell
-            anchors.margins: -2
-            radius: islandShell.radius + 2
+            anchors.left: islandShell.left
+            anchors.right: islandShell.right
+            anchors.top: islandShell.top
+            anchors.bottom: islandShell.bottom
+            anchors.leftMargin: -2
+            anchors.rightMargin: -2
+            anchors.bottomMargin: -2
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: islandShell.cornerRadius + 2
+            bottomRightRadius: islandShell.cornerRadius + 2
             color: "transparent"
             border.width: 2
             border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.09 : 0.07)
         }
 
         Rectangle {
-            anchors.fill: islandShell
-            anchors.margins: -1
-            radius: islandShell.radius + 1
+            anchors.left: islandShell.left
+            anchors.right: islandShell.right
+            anchors.top: islandShell.top
+            anchors.bottom: islandShell.bottom
+            anchors.leftMargin: -1
+            anchors.rightMargin: -1
+            anchors.bottomMargin: -1
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: islandShell.cornerRadius + 1
+            bottomRightRadius: islandShell.cornerRadius + 1
             color: "transparent"
             border.width: 1
             border.color: Qt.rgba(0, 0, 0, islandWindow.expanded ? 0.12 : 0.10)
@@ -164,10 +190,11 @@ PanelWindow {
             theme: islandWindow.theme
             motion: islandWindow.motion
             elevated: islandWindow.expanded
+            topAttached: true
             cornerRadius: islandWindow.expanded ? islandWindow.motion.islandRadius : islandWindow.motion.pillRadius
 
             anchors.top: parent.top
-            anchors.topMargin: 2
+            anchors.topMargin: 0
             anchors.horizontalCenter: parent.horizontalCenter
             width: islandWindow.targetWidth
             height: islandWindow.targetHeight
@@ -309,6 +336,7 @@ PanelWindow {
                         motion: islandWindow.motion
                         active: islandWindow.currentPanel === "themes"
                         visible: active
+                        onDismiss: islandWindow.collapse()
                     }
 
                     WallpaperPanel {
@@ -318,6 +346,7 @@ PanelWindow {
                         motion: islandWindow.motion
                         active: islandWindow.currentPanel === "wallpapers"
                         visible: active
+                        onDismiss: islandWindow.collapse()
                     }
 
                     WifiPanel {

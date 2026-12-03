@@ -5,35 +5,35 @@ QtObject {
     id: colors
 
     // Dominant and complementary colors dynamically generated from wallpaper
-    readonly property color background: "#0c0e13"
-    readonly property color surface: "#13161d"
-    readonly property color surfaceContainer: "#1c202a"
-    readonly property color surfaceContainerLow: "#171b23"
-    readonly property color surfaceContainerHigh: "#252a36"
-    readonly property color surfaceContainerHighest: "#313746"
+    readonly property color background: "#111318"
+    readonly property color surface: "#111318"
+    readonly property color surfaceContainer: "#1e1f25"
+    readonly property color surfaceContainerLow: "#1a1b20"
+    readonly property color surfaceContainerHigh: "#282a2f"
+    readonly property color surfaceContainerHighest: "#33353a"
 
-    readonly property color primary: "#6b9eff"
-    readonly property color primaryContainer: "#263a61"
-    readonly property color textOnPrimary: "#091120"
-    readonly property color textOnPrimaryContainer: "#dce8ff"
+    readonly property color primary: "#adc6ff"
+    readonly property color primaryContainer: "#2b4678"
+    readonly property color textOnPrimary: "#102f60"
+    readonly property color textOnPrimaryContainer: "#d8e2ff"
 
-    readonly property color secondary: "#a9b2c2"
-    readonly property color secondaryContainer: "#2e3442"
-    readonly property color textOnSecondary: "#101319"
+    readonly property color secondary: "#bfc6dc"
+    readonly property color secondaryContainer: "#3f4759"
+    readonly property color textOnSecondary: "#293041"
 
-    readonly property color tertiary: "#7fb6d4"
-    readonly property color tertiaryContainer: "#253b4a"
-    readonly property color textOnTertiary: "#0b141a"
+    readonly property color tertiary: "#debcdf"
+    readonly property color tertiaryContainer: "#583e5b"
+    readonly property color textOnTertiary: "#402843"
 
-    readonly property color textColor: "#f1f4f8"
-    readonly property color textSecondary: "#a9b2c2"
-    readonly property color textTertiary: "#707888"
+    readonly property color textColor: "#e2e2e9"
+    readonly property color textSecondary: "#c4c6d0"
+    readonly property color textTertiary: "#8e9099"
 
-    readonly property color outline: "#707888"
-    readonly property color outlineVariant: "#3b4252"
+    readonly property color outline: "#8e9099"
+    readonly property color outlineVariant: "#44474f"
 
-    readonly property color error: "#e07a7a"
-    readonly property color errorContainer: "#4d2326"
+    readonly property color error: "#ffb4ab"
+    readonly property color errorContainer: "#93000a"
 
     // Glass & transparency tuning for minimalist rice
     readonly property color barBg: Qt.rgba(surface.r, surface.g, surface.b, 0.68)

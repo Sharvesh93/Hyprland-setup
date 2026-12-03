@@ -4,6 +4,7 @@ import Quickshell.Io
 import "services"
 import "components"
 import "island"
+import "launcher"
 
 // Entry point for `quickshell` (~/.config/quickshell/shell.qml).
 ShellRoot {
@@ -26,6 +27,31 @@ ShellRoot {
         theme: themeService
         system: systemService
         motion: motionSpec
+    }
+
+    CommandPalette {
+        id: commandPalette
+        theme: themeService
+        motion: motionSpec
+    }
+
+    // FZF-style Liquid Glass Command Palette IPC: `qs ipc call launcher <toggle|open|close>`
+    IpcHandler {
+        target: "launcher"
+
+        function toggle() {
+            island.collapse()
+            commandPalette.togglePalette()
+        }
+
+        function open() {
+            island.collapse()
+            commandPalette.openPalette()
+        }
+
+        function close() {
+            commandPalette.hidePalette()
+        }
     }
 
     // Primary Dynamic Island IPC: `qs ipc call island <action> [panel]`

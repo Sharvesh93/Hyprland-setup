@@ -32,14 +32,24 @@ Item {
                 Layout.preferredWidth: 42
                 Layout.preferredHeight: 42
                 radius: 13
-                color: Qt.rgba(1, 1, 1, 0.08)
+                color: root.system.batteryCritical
+                    ? Qt.rgba(root.theme.critical.r, root.theme.critical.g, root.theme.critical.b, 0.18)
+                    : Qt.rgba(1, 1, 1, 0.08)
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.16)
+                border.color: root.system.batteryCritical
+                    ? Qt.rgba(root.theme.critical.r, root.theme.critical.g, root.theme.critical.b, 0.45)
+                    : Qt.rgba(1, 1, 1, 0.16)
 
                 Text {
                     anchors.centerIn: parent
                     text: root.system.batteryIcon
-                    color: root.system.batteryCharging ? root.theme.success : root.theme.textPrimary
+                    color: {
+                        if (root.system.batteryCritical) return root.theme.critical
+                        if (root.system.batteryLow) return root.theme.warning
+                        if (root.system.batteryCharging) return root.theme.success
+                        if (root.system.batteryFullyCharged || root.system.batteryThreshold) return root.theme.batteryFull
+                        return root.theme.textPrimary
+                    }
                     font.family: root.motion.iconFamily
                     font.pixelSize: 19
                     verticalAlignment: Text.AlignVCenter
@@ -84,9 +94,13 @@ Item {
                 width: Math.max(8, parent.width * (root.system.batteryPercent / 100.0))
                 height: parent.height
                 radius: 3.5
-                color: root.system.batteryCharging
-                    ? root.theme.success
-                    : (root.system.batteryPercent <= 15 ? root.theme.error : Qt.rgba(0.92, 0.95, 1.0, 0.90))
+                color: {
+                    if (root.system.batteryCritical) return root.theme.critical
+                    if (root.system.batteryLow) return root.theme.warning
+                    if (root.system.batteryCharging) return root.theme.success
+                    if (root.system.batteryFullyCharged || root.system.batteryThreshold) return root.theme.batteryFull
+                    return Qt.rgba(0.92, 0.95, 1.0, 0.90)
+                }
 
                 Behavior on width {
                     NumberAnimation { duration: 180; easing.type: Easing.OutCubic }

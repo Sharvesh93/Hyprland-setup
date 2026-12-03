@@ -14,28 +14,34 @@ Rectangle {
     property bool active: false
     property bool neutralChrome: true
     property int horizontalPadding: 10
-    property int verticalPadding: 5
+    property int verticalPadding: 3
     property int iconSize: 13
     property int labelSize: 12
+    property int labelFixedWidth: 0
+    property string labelFontFamily: motion.fontFamily
+    property color customBg: "transparent"
+    property color customBorder: "transparent"
 
     signal clicked()
+    signal secondaryClicked()
+    signal wheelScrolled(int deltaY)
 
     readonly property bool hovered: mouseArea.containsMouse
     readonly property bool pressed: mouseArea.pressed
     readonly property bool iconOnly: icon !== "" && label === ""
 
     implicitWidth: Math.ceil(contentRow.implicitWidth) + horizontalPadding * 2
-    implicitHeight: Math.max(28, Math.ceil(contentRow.implicitHeight) + verticalPadding * 2)
+    implicitHeight: Math.max(22, Math.ceil(contentRow.implicitHeight) + verticalPadding * 2)
     radius: height / 2
     color: active
         ? (neutralChrome ? Qt.rgba(1, 1, 1, 0.16) : theme.accentSoft)
         : (pressed
             ? theme.glassTilePressed
-            : (hovered ? theme.glassHighlight : "transparent"))
+            : (hovered ? theme.glassHighlight : customBg))
     border.width: 1
     border.color: active
         ? (neutralChrome ? Qt.rgba(1, 1, 1, 0.32) : theme.accentBorder)
-        : (hovered ? Qt.rgba(1, 1, 1, 0.22) : "transparent")
+        : (hovered ? Qt.rgba(1, 1, 1, 0.22) : customBorder)
     clip: true
 
     Behavior on color {
@@ -92,12 +98,14 @@ Rectangle {
         Text {
             visible: root.label !== ""
             text: root.label
-            color: root.hovered || root.active ? "#ffffff" : root.theme.textPrimary
-            font.family: root.motion.fontFamily
+            color: root.hovered || root.active ? "#ffffff" : root.accentColor
+            font.family: root.labelFontFamily
             font.pixelSize: root.labelSize
             font.weight: root.active ? Font.Medium : Font.Normal
             font.letterSpacing: -0.1
+            horizontalAlignment: root.labelFixedWidth > 0 ? Text.AlignRight : Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
+            Layout.preferredWidth: root.labelFixedWidth > 0 ? root.labelFixedWidth : implicitWidth
             Layout.alignment: Qt.AlignVCenter
 
             Behavior on color {
@@ -110,7 +118,17 @@ Rectangle {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
+                root.secondaryClicked()
+            } else {
+                root.clicked()
+            }
+        }
+        onWheel: function(wheel) {
+            root.wheelScrolled(wheel.angleDelta.y)
+        }
     }
 }

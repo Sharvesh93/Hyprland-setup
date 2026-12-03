@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Bluetooth
 import "../../components"
 
 // Bluetooth adapter & device panel inside the Dynamic Island.
@@ -11,8 +12,20 @@ Item {
     required property QtObject motion
     property bool active: false
 
-    readonly property int preferredWidth: 390
-    readonly property int preferredHeight: 284
+    readonly property int preferredWidth: 420
+    readonly property int preferredHeight: 300
+
+    onActiveChanged: {
+        if (active) {
+            if (system.btAvailable && system.btEnabled && !system.btDiscovering) {
+                system.setBtDiscovering(true)
+            }
+        } else {
+            if (system.btAvailable && system.btDiscovering) {
+                system.setBtDiscovering(false)
+            }
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -20,20 +33,27 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 6
 
             Text {
                 text: !root.system.btAvailable
                     ? "No Bluetooth adapter"
-                    : (!root.system.btEnabled
-                        ? "Bluetooth is off"
-                        : (root.system.btConnectedCount > 0
-                            ? root.system.btConnectedCount + " connected"
-                            : "Ready"))
-                color: root.system.btConnectedCount > 0 ? root.theme.primary : root.theme.textSecondary
+                    : (root.system.btBlocked
+                        ? "Blocked by rfkill"
+                        : (!root.system.btEnabled
+                            ? "Bluetooth is off"
+                            : (root.system.btDiscovering
+                                ? "Scanning for devices…"
+                                : (root.system.btConnectedCount > 0
+                                    ? root.system.btConnectedCount + " connected"
+                                    : "Ready"))))
+                color: root.system.btBlocked
+                    ? root.theme.warning
+                    : (root.system.btConnectedCount > 0 ? root.theme.primary : root.theme.textSecondary)
                 font.family: root.motion.fontFamily
                 font.pixelSize: 11
                 verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
                 Layout.fillWidth: true
             }
 
@@ -42,9 +62,18 @@ Item {
                 theme: root.theme
                 motion: root.motion
                 icon: "󰂰"
-                label: root.system.btDiscovering ? "Scanning" : "Scan"
+                label: root.system.btDiscovering ? "Stop" : "Scan"
                 active: root.system.btDiscovering
                 onClicked: root.system.toggleBtDiscovery()
+            }
+
+            PillButton {
+                visible: root.system.btAvailable
+                theme: root.theme
+                motion: root.motion
+                icon: "󰒓"
+                horizontalPadding: 8
+                onClicked: root.system.openBluetoothManager()
             }
 
             PillButton {
@@ -69,10 +98,14 @@ Item {
                 required property var modelData
                 readonly property bool isConnected: !!(modelData && modelData.connected)
                 readonly property bool isPaired: !!(modelData && modelData.paired)
+                readonly property bool isPairing: !!(modelData && modelData.pairing)
+                readonly property bool isTrusted: !!(modelData && modelData.trusted)
+                readonly property bool isConnecting: !!(modelData && modelData.state === BluetoothDeviceState.Connecting)
+                readonly property bool isDisconnecting: !!(modelData && modelData.state === BluetoothDeviceState.Disconnecting)
                 readonly property bool hovered: btMouse.containsMouse
 
                 width: ListView.view.width
-                height: 38
+                height: 44
                 radius: root.motion.controlRadius
                 color: isConnected
                     ? root.theme.accentSoft
@@ -80,29 +113,57 @@ Item {
                 border.width: 1
                 border.color: isConnected ? root.theme.accentBorder : root.theme.glassBorder
 
+                MouseArea {
+                    id: btMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.system.toggleBtDevice(modelData)
+                }
+
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 10
-                    anchors.rightMargin: 10
+                    anchors.rightMargin: 8
                     spacing: 8
 
                     Text {
-                        text: isConnected ? "󰂱" : "󰂯"
+                        text: root.system.btDeviceIcon(modelData)
                         color: isConnected ? root.theme.primary : root.theme.textSecondary
                         font.family: root.motion.iconFamily
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                         verticalAlignment: Text.AlignVCenter
                     }
 
-                    Text {
-                        text: (modelData && (modelData.name || modelData.deviceName || modelData.address)) || "Device"
-                        color: root.theme.textPrimary
-                        font.family: root.motion.fontFamily
-                        font.pixelSize: 12
-                        font.weight: isConnected ? Font.Medium : Font.Normal
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                    ColumnLayout {
                         Layout.fillWidth: true
+                        spacing: 1
+
+                        Text {
+                            text: (modelData && (modelData.name || modelData.deviceName || modelData.address)) || "Device"
+                            color: root.theme.textPrimary
+                            font.family: root.motion.fontFamily
+                            font.pixelSize: 12
+                            font.weight: isConnected ? Font.Medium : Font.Normal
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            text: {
+                                if (isPairing) return "Pairing…"
+                                if (isConnecting) return "Connecting…"
+                                if (isDisconnecting) return "Disconnecting…"
+                                if (isConnected) return isTrusted ? "Connected · Trusted" : "Connected"
+                                if (isPaired) return isTrusted ? "Saved · Trusted" : "Saved"
+                                return "Available to pair"
+                            }
+                            color: isConnected ? root.theme.primary : root.theme.textSecondary
+                            font.family: root.motion.fontFamily
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
                     }
 
                     Text {
@@ -114,21 +175,48 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                     }
 
-                    Text {
-                        text: isConnected ? "Connected" : (isPaired ? "Saved" : "Pair")
-                        color: isConnected ? root.theme.primary : root.theme.textSecondary
-                        font.family: root.motion.fontFamily
-                        font.pixelSize: 11
-                        verticalAlignment: Text.AlignVCenter
+                    // Trust / Untrust button for paired devices
+                    PillButton {
+                        visible: isPaired
+                        theme: root.theme
+                        motion: root.motion
+                        neutralChrome: false
+                        icon: isTrusted ? "󰒘" : "󰦝"
+                        iconSize: 12
+                        horizontalPadding: 7
+                        verticalPadding: 3
+                        active: isTrusted
+                        onClicked: root.system.toggleBtTrust(modelData)
                     }
-                }
 
-                MouseArea {
-                    id: btMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.system.toggleBtDevice(modelData)
+                    // Forget / Unpair button for paired devices
+                    PillButton {
+                        visible: isPaired
+                        theme: root.theme
+                        motion: root.motion
+                        neutralChrome: true
+                        accentColor: root.theme.error
+                        icon: "󰆴"
+                        iconSize: 12
+                        horizontalPadding: 7
+                        verticalPadding: 3
+                        onClicked: root.system.forgetBtDevice(modelData)
+                    }
+
+                    // Primary Connect / Disconnect / Pair / Cancel action pill
+                    PillButton {
+                        theme: root.theme
+                        motion: root.motion
+                        neutralChrome: !isConnected
+                        label: isPairing
+                            ? "Cancel"
+                            : (isConnected ? "Disconnect" : (isPaired ? "Connect" : "Pair"))
+                        labelSize: 10
+                        horizontalPadding: 8
+                        verticalPadding: 3
+                        active: isConnected
+                        onClicked: root.system.toggleBtDevice(modelData)
+                    }
                 }
             }
         }
@@ -142,7 +230,9 @@ Item {
                 anchors.centerIn: parent
                 text: !root.system.btAvailable
                     ? "No Bluetooth adapter found"
-                    : (!root.system.btEnabled ? "Bluetooth is turned off" : "No Bluetooth devices nearby")
+                    : (!root.system.btEnabled
+                        ? "Bluetooth is turned off"
+                        : (root.system.btDiscovering ? "Searching for nearby devices…" : "No Bluetooth devices nearby — click Scan"))
                 color: root.theme.textSecondary
                 font.family: root.motion.fontFamily
                 font.pixelSize: 11
