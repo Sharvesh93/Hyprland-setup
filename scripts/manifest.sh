@@ -162,6 +162,12 @@ def map_repo_to_deployed(cid):
             pairs.append((src, os.path.join(home_dir, ".local", "bin", "theme-ctl")))
         elif rp == "scripts/wallpaper.sh":
             pairs.append((src, os.path.join(home_dir, ".local", "bin", "wallpaper.sh")))
+        elif rp == "scripts/pkg-lib.sh":
+            pairs.append((src, os.path.join(home_dir, ".local", "bin", "pkg-lib.sh")))
+        elif rp == "scripts/pkg-install.sh":
+            pairs.append((src, os.path.join(home_dir, ".local", "bin", "pkg-install")))
+        elif rp == "scripts/pkg-remove.sh":
+            pairs.append((src, os.path.join(home_dir, ".local", "bin", "pkg-remove")))
     return pairs
 
 def ensure_base_fields(data, ver="", mode=""):

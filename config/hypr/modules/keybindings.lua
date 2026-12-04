@@ -38,6 +38,12 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd(screenshot .. " full"))
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("hyprctl keyword monitor HDMI-A-1,preferred,auto,1,mirror,eDP-1"))
 
 -- =========================================================================
+-- PACKAGE MANAGEMENT (Omarchy-style Floating Fuzzy Workflows)
+-- =========================================================================
+hl.bind(mainMod .. " + ALT + I", hl.dsp.exec_cmd("~/.local/bin/pkg-install --terminal"))
+hl.bind(mainMod .. " + ALT + U", hl.dsp.exec_cmd("~/.local/bin/pkg-remove --terminal"))
+
+-- =========================================================================
 -- WINDOW MANAGEMENT
 -- =========================================================================
 hl.bind(mainMod .. " + W", hl.dsp.window.close())

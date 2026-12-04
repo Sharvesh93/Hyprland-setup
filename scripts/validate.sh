@@ -39,6 +39,9 @@ if is_comp_active "hyprland"; then
     check_file "$CONFIG_HOME/hypr/scripts/launch-app.sh"
     check_file "$CONFIG_HOME/hypr/scripts/screenshot.sh"
     check_file "$CONFIG_HOME/hypr/scripts/battery-status.sh"
+    check_file "$LOCAL_BIN/pkg-lib.sh"
+    check_file "$LOCAL_BIN/pkg-install"
+    check_file "$LOCAL_BIN/pkg-remove"
 fi
 if is_comp_active "lock_idle"; then
     check_file "$CONFIG_HOME/hypr/hyprlock.conf"

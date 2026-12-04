@@ -12,7 +12,10 @@
         "config/hypr/colors.lua",
         "config/hypr/modules",
         "config/hypr/scripts",
-        "config/fastfetch"
+        "config/fastfetch",
+        "scripts/pkg-lib.sh",
+        "scripts/pkg-install.sh",
+        "scripts/pkg-remove.sh"
       ],
       "targets": [
         "~/.config/hypr/hyprland.lua",
@@ -22,7 +25,10 @@
         "~/.config/hypr/themes",
         "~/.config/hypr/modules",
         "~/.config/hypr/scripts",
-        "~/.config/fastfetch"
+        "~/.config/fastfetch",
+        "~/.local/bin/pkg-lib.sh",
+        "~/.local/bin/pkg-install",
+        "~/.local/bin/pkg-remove"
       ],
       "marked_blocks": [
         {
@@ -42,6 +48,7 @@
         "xdg-desktop-portal-hyprland",
         "xdg-desktop-portal-gtk",
         "xdg-utils",
+        "fzf",
         "grim",
         "slurp",
         "brightnessctl",

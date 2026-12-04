@@ -61,3 +61,12 @@ hl.window_rule({
 	match = { class = "^kitty$" },
 	opacity = "0.96 0.90",
 })
+
+-- Compact centered floating terminal for Omarchy-style package installer/remover
+hl.window_rule({
+	name = "minimal-pkg-floating",
+	match = { class = "^minimal-pkg-manager$" },
+	float = true,
+	center = true,
+	size = "820 480",
+})

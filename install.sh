@@ -1,8 +1,3 @@
-#!/usr/bin/env bash
-# Minimal Arch Desktop Environment Installer
-# Provides a clean interactive installation wizard alongside full CLI automation
-# for fresh Arch installs, existing Hyprland setups, customized setups, and repairs.
-
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,7 +89,7 @@ cd "$SCRIPT_DIR"
 chmod +x scripts/*.sh scripts/migrations/*.sh 2>/dev/null || chmod +x scripts/*.sh
 init_logging
 
-for req in lib.sh ui.sh manifest.sh install-packages.sh backup.sh install-configs.sh install-nvim.sh install-wallpapers.sh validate.sh theme-ctl.sh wallpaper.sh; do
+for req in lib.sh ui.sh manifest.sh install-packages.sh backup.sh install-configs.sh install-nvim.sh install-wallpapers.sh validate.sh theme-ctl.sh wallpaper.sh pkg-lib.sh pkg-install.sh pkg-remove.sh; do
     [[ -f "scripts/$req" ]] || error "Missing required script: scripts/$req"
 done
 [[ -f "$SCRIPT_DIR/components.json" ]] || error "Missing component registry: $SCRIPT_DIR/components.json"

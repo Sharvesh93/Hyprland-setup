@@ -268,6 +268,15 @@ if want_component "hyprland"; then
     if [[ "$DRY_RUN" == false && -d "$TARGET_CONFIG/hypr" ]]; then
         find "$TARGET_CONFIG/hypr" -type f -name '*.sh' -exec chmod +x {} + 2>/dev/null || true
     fi
+    if [[ "$DRY_RUN" == true ]]; then
+        info "[dry-run] Would install pkg-lib.sh, pkg-install, and pkg-remove to $LOCAL_BIN"
+    else
+        deploy_tracked "$MODE" "$SCRIPT_DIR/scripts/pkg-lib.sh" "$LOCAL_BIN/pkg-lib.sh" "$TRACK_TMP/hyprland.files" "$TRACK_TMP/hyprland.dirs"
+        deploy_tracked "$MODE" "$SCRIPT_DIR/scripts/pkg-install.sh" "$LOCAL_BIN/pkg-install" "$TRACK_TMP/hyprland.files" "$TRACK_TMP/hyprland.dirs"
+        deploy_tracked "$MODE" "$SCRIPT_DIR/scripts/pkg-remove.sh" "$LOCAL_BIN/pkg-remove" "$TRACK_TMP/hyprland.files" "$TRACK_TMP/hyprland.dirs"
+        chmod 755 "$LOCAL_BIN/pkg-lib.sh" "$LOCAL_BIN/pkg-install" "$LOCAL_BIN/pkg-remove" 2>/dev/null || true
+        success "Installed pkg-lib.sh, pkg-install, and pkg-remove to $LOCAL_BIN"
+    fi
     record_comp "hyprland"
 fi
 
