@@ -70,6 +70,10 @@ ShellRoot {
             island.collapse()
         }
 
+        function toggleBarMode() {
+            island.toggleBarMode()
+        }
+
         function refreshTheme() {
             themeService.refreshColors()
         }

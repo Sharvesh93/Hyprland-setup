@@ -82,6 +82,11 @@ Scope {
         if (powerProfile === PowerProfile.Performance) return "Performance"
         return "Balanced"
     }
+    readonly property string powerProfileIcon: {
+        if (powerProfile === PowerProfile.PowerSaver) return "󰌪"
+        if (powerProfile === PowerProfile.Performance) return "󰓅"
+        return "󰊚"
+    }
 
     function setPowerProfile(profileEnum) {
         if (!hasPowerProfiles) return

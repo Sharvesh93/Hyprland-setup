@@ -17,6 +17,7 @@ hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch exit"))
 -- =========================================================================
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("rofi -show drun"))
 hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("qs ipc call island toggle themes"))
+hl.bind(mainMod .. " + CTRL + Space", hl.dsp.exec_cmd("qs ipc call island toggleBarMode"))
 hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("qs ipc call island toggle wallpapers"))
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call island toggle settings"))
 hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("swaync-client -t"))

@@ -39,6 +39,7 @@ Choose whether to remove Minimal Arch configurations only, selected components (
 | `SUPER + E` | Open file manager |
 | `SUPER + Space` | Application launcher |
 | `SUPER + SHIFT + Space` | Theme switcher |
+| `SUPER + CTRL + Space` | Toggle Dynamic Island / Waybar mode |
 | `SUPER + Tab` | Wallpaper switcher |
 | `SUPER + G` | Quick settings |
 | `SUPER + O` | Notification center |

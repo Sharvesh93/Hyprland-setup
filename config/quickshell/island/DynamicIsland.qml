@@ -17,7 +17,15 @@ PanelWindow {
     required property QtObject motion
 
     property string currentPanel: ""
+    property bool waybarMode: false
     readonly property bool expanded: currentPanel !== ""
+
+    function toggleBarMode() {
+        if (expanded) {
+            collapse()
+        }
+        waybarMode = !waybarMode
+    }
 
     function toggle(panelId) {
         if (currentPanel === panelId) {
@@ -60,15 +68,19 @@ PanelWindow {
     // Responsive bounds so panels never overflow smaller displays (e.g., 1280x720)
     readonly property int availableWidth: Math.max(320, (screen ? screen.width - 32 : 680))
     readonly property int availableHeight: Math.max(260, (screen ? screen.height - 64 : 520))
+    // Expanded Waybar aligns horizontally with Hyprland outer gaps (8px each side).
+    readonly property int waybarWidth: Math.max(collapsedPill.compactWidth, (screen ? screen.width - 16 : 960))
 
     readonly property int desiredWidth: {
-        if (!expanded) return collapsedPill.implicitWidth
-        if (currentPanel === "themes") return themePanel.preferredWidth
-        if (currentPanel === "wallpapers") return wallpaperPanel.preferredWidth
-        if (currentPanel === "wifi") return wifiPanel.preferredWidth
-        if (currentPanel === "bluetooth") return bluetoothPanel.preferredWidth
-        if (currentPanel === "battery") return batteryPanel.preferredWidth
-        return quickSettingsPanel.preferredWidth
+        if (expanded) {
+            if (currentPanel === "themes") return themePanel.preferredWidth
+            if (currentPanel === "wallpapers") return wallpaperPanel.preferredWidth
+            if (currentPanel === "wifi") return wifiPanel.preferredWidth
+            if (currentPanel === "bluetooth") return bluetoothPanel.preferredWidth
+            if (currentPanel === "battery") return batteryPanel.preferredWidth
+            return quickSettingsPanel.preferredWidth
+        }
+        return waybarMode ? waybarWidth : collapsedPill.compactWidth
     }
 
     readonly property int desiredHeight: {
@@ -82,7 +94,9 @@ PanelWindow {
         return quickSettingsPanel.preferredHeight + headerOffset
     }
 
-    readonly property int targetWidth: Math.min(desiredWidth, availableWidth)
+    readonly property int targetWidth: expanded
+        ? Math.min(desiredWidth, availableWidth)
+        : desiredWidth
     readonly property int targetHeight: Math.min(desiredHeight, availableHeight)
 
     anchors {
@@ -93,8 +107,9 @@ PanelWindow {
     }
 
     // Extra side/bottom padding accommodates soft depth shadow rings without clipping.
+    // Keep window width constant across bar modes so horizontal morphing never triggers compositor surface resize jumps.
     readonly property int shadowPad: 14
-    implicitWidth: Math.min(760, availableWidth + shadowPad * 2)
+    implicitWidth: screen ? screen.width : 1280
     implicitHeight: Math.min(480, availableHeight + shadowPad)
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: motion.pillHeight
@@ -148,8 +163,12 @@ PanelWindow {
 
             Behavior on width {
                 NumberAnimation {
-                    duration: islandWindow.expanded ? islandWindow.motion.expandDuration : islandWindow.motion.collapseDuration
-                    easing.type: islandWindow.expanded ? islandWindow.motion.expandEasing : islandWindow.motion.collapseEasing
+                    duration: (islandWindow.expanded || islandWindow.waybarMode)
+                        ? islandWindow.motion.expandDuration
+                        : islandWindow.motion.collapseDuration
+                    easing.type: (islandWindow.expanded || islandWindow.waybarMode)
+                        ? islandWindow.motion.expandEasing
+                        : islandWindow.motion.collapseEasing
                 }
             }
             Behavior on height {
@@ -165,14 +184,20 @@ PanelWindow {
                 }
             }
 
-            // Collapsed status pill
+            // Persistent status bar content (morphs smoothly between Compact Island and Expanded Waybar)
             CollapsedPill {
                 id: collapsedPill
-                anchors.centerIn: parent
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(compactWidth, parent.width)
+                height: islandWindow.motion.pillHeight
                 theme: islandWindow.theme
                 system: islandWindow.system
                 motion: islandWindow.motion
                 activePanel: islandWindow.currentPanel
+                waybarMode: islandWindow.waybarMode
+                waybarTargetWidth: islandWindow.waybarWidth
+                monitorScreen: islandWindow.screen
                 visible: opacity > 0.01
                 opacity: islandWindow.expanded ? 0 : 1
                 enabled: !islandWindow.expanded
