@@ -80,3 +80,8 @@ code --install-extension ms-python.python
 code --install-extension charliermarsh.ruff
 
 Theme - OneDarkPro
+
+
+set -U __fish_git_prompt_showdirtystate 1
+set -U __fish_git_prompt_showuntrackedfiles 1
+set -U __fish_git_prompt_showstashstate 1
