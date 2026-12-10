@@ -5,32 +5,32 @@ QtObject {
     id: colors
 
     // Dominant and complementary colors dynamically generated from wallpaper
-    readonly property color background: "#1a1111"
-    readonly property color surface: "#1a1111"
-    readonly property color surfaceContainer: "#271d1d"
-    readonly property color surfaceContainerLow: "#221919"
-    readonly property color surfaceContainerHigh: "#322827"
-    readonly property color surfaceContainerHighest: "#3d3232"
+    readonly property color background: "#181115"
+    readonly property color surface: "#181115"
+    readonly property color surfaceContainer: "#251d21"
+    readonly property color surfaceContainerLow: "#21191d"
+    readonly property color surfaceContainerHigh: "#30282b"
+    readonly property color surfaceContainerHighest: "#3b3236"
 
-    readonly property color primary: "#ffb3b4"
-    readonly property color primaryContainer: "#733336"
-    readonly property color textOnPrimary: "#561d21"
-    readonly property color textOnPrimaryContainer: "#ffdad9"
+    readonly property color primary: "#fcb0d5"
+    readonly property color primaryContainer: "#6c3353"
+    readonly property color textOnPrimary: "#521d3c"
+    readonly property color textOnPrimaryContainer: "#ffd8e8"
 
-    readonly property color secondary: "#e6bdbc"
-    readonly property color secondaryContainer: "#5d3f3f"
-    readonly property color textOnSecondary: "#44292a"
+    readonly property color secondary: "#e0bdcc"
+    readonly property color secondaryContainer: "#58404b"
+    readonly property color textOnSecondary: "#402a35"
 
-    readonly property color tertiary: "#e5c18d"
-    readonly property color tertiaryContainer: "#5b421a"
-    readonly property color textOnTertiary: "#422c05"
+    readonly property color tertiary: "#f3bb9a"
+    readonly property color tertiaryContainer: "#643d25"
+    readonly property color textOnTertiary: "#4a2811"
 
-    readonly property color textColor: "#f0dede"
-    readonly property color textSecondary: "#d7c1c1"
-    readonly property color textTertiary: "#a08c8c"
+    readonly property color textColor: "#eedfe3"
+    readonly property color textSecondary: "#d4c2c8"
+    readonly property color textTertiary: "#9c8d92"
 
-    readonly property color outline: "#a08c8c"
-    readonly property color outlineVariant: "#524343"
+    readonly property color outline: "#9c8d92"
+    readonly property color outlineVariant: "#504349"
 
     readonly property color error: "#ffb4ab"
     readonly property color errorContainer: "#93000a"
