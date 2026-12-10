@@ -288,7 +288,7 @@ Item {
                     readonly property string previewPath: {
                         if (modelData.thumb && modelData.thumb !== "") return modelData.thumb
                         const p = String(modelData.path || "")
-                        return /\.webp$/i.test(p) ? "" : p
+                        return /\.(png|jpe?g|bmp|gif|svg|ico)$/i.test(p) ? p : ""
                     }
 
                     Rectangle {

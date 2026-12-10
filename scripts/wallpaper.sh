@@ -10,7 +10,6 @@
 set -Eeuo pipefail
 
 WALL_DIR="${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
-CURRENT_LINK="$HOME/.cache/current_wallpaper"
 THEME_CTL="${THEME_CTL_BIN:-$HOME/.local/bin/theme-ctl}"
 
 die() {
@@ -23,11 +22,11 @@ die() {
 
 list_wallpapers() {
     [[ -d "$WALL_DIR" ]] || return 0
-    find "$WALL_DIR" -type f \
+    find -L "$WALL_DIR" -type f ! -name '.*' \
         \( \
             -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
-            -o -iname '*.webp' -o -iname '*.bmp' \
-        \) -print | sort
+            -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.gif' \
+        \) -print0 | LC_ALL=C sort -z | tr '\0' '\n'
 }
 
 random_wallpaper() {
@@ -52,10 +51,10 @@ case "${1:-init}" in
     init)
         if [[ -n "${2:-}" ]]; then
             apply_via_ctl "$2"
-        elif [[ -e "$CURRENT_LINK" ]]; then
-            apply_via_ctl "$(readlink -f -- "$CURRENT_LINK")"
         elif [[ -x "$THEME_CTL" ]]; then
             exec "$THEME_CTL" init
+        elif command -v theme-ctl >/dev/null 2>&1; then
+            exec theme-ctl init
         else
             apply_via_ctl "$(random_wallpaper)"
         fi

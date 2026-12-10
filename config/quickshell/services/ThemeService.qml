@@ -12,9 +12,12 @@ Scope {
     readonly property string stateHome: Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")
     readonly property string colorsPath: configHome + "/quickshell/themes/colors.json"
     readonly property string activeThemePath: stateHome + "/minimal-arch/active-theme"
+    readonly property string activeWallpaperPath: stateHome + "/minimal-arch/active-wallpaper"
     readonly property string repoThemeCtl: Qt.resolvedUrl("../../../scripts/theme-ctl.sh").toString().replace(/^file:\/\//, "")
 
     property string themeCtlBin: ""
+    property string _lastWallpapersRaw: ""
+    property bool _pendingWallpapersReload: false
 
     // Base neutral Graphite palette tokens (Graphite fallback until colors.json loads).
     // QuickShell shell chrome remains neutral charcoal/graphite/frosted-white/silver
@@ -100,6 +103,7 @@ Scope {
     function refreshColors() {
         colorsFile.reload()
         activeThemeFile.reload()
+        activeWallpaperFile.reload()
         loadThemes()
     }
 
@@ -110,10 +114,13 @@ Scope {
         listThemesProc.running = true
     }
 
-    function loadWallpapers() {
+    function loadWallpapers(force) {
         if (!ensureCtl()) return
+        if (listWallpapersProc.running) {
+            if (force) root._pendingWallpapersReload = true
+            return
+        }
         listWallpapersProc.command = [root.themeCtlBin, "wallpapers-json"]
-        listWallpapersProc.running = false
         listWallpapersProc.running = true
     }
 
@@ -176,11 +183,34 @@ Scope {
         onFileChanged: reload()
     }
 
+    FileView {
+        id: activeWallpaperFile
+        path: root.activeWallpaperPath
+        preload: true
+        watchChanges: true
+        printErrors: false
+        onLoaded: {
+            const val = String(text() || "").trim()
+            if (val && val !== root.currentWallpaper) {
+                root.currentWallpaper = val
+                root.loadWallpapers(true)
+            }
+        }
+        onFileChanged: reload()
+    }
+
+    Timer {
+        id: thumbRefreshTimer
+        interval: 350
+        repeat: false
+        onTriggered: root.loadWallpapers(true)
+    }
+
     Process {
         id: resolveBinProc
         command: [
             "sh", "-c",
-            "for cand in \"$HOME/.local/bin/theme-ctl\" \"$(command -v theme-ctl 2>/dev/null || true)\" \"$1\" \"$HOME/Hyprland-setup/scripts/theme-ctl.sh\"; do " +
+            "for cand in \"$HOME/.local/bin/theme-ctl\" \"$(command -v theme-ctl 2>/dev/null || true)\" \"$1\" \"$HOME/Hyprland-Setup/scripts/theme-ctl.sh\"; do " +
             "[ -n \"$cand\" ] && [ -x \"$cand\" ] && { printf '%s\\n' \"$cand\"; exit 0; }; done; exit 1",
             "resolve-theme-ctl",
             root.repoThemeCtl
@@ -221,11 +251,25 @@ Scope {
         id: listWallpapersProc
         stdout: StdioCollector {
             onStreamFinished: {
+                const raw = String(this.text || "").trim()
+                if (!raw) return
                 try {
-                    const parsed = JSON.parse(this.text)
-                    if (parsed.current !== undefined) root.currentWallpaper = parsed.current
-                    if (Array.isArray(parsed.wallpapers)) root.wallpapers = parsed.wallpapers
+                    const parsed = JSON.parse(raw)
+                    if (raw !== root._lastWallpapersRaw) {
+                        root._lastWallpapersRaw = raw
+                        if (parsed.current !== undefined) root.currentWallpaper = parsed.current
+                        if (Array.isArray(parsed.wallpapers)) root.wallpapers = parsed.wallpapers
+                    }
+                    if (parsed.thumbs_pending === true && !thumbRefreshTimer.running) {
+                        thumbRefreshTimer.start()
+                    }
                 } catch (e) {}
+            }
+        }
+        onExited: {
+            if (root._pendingWallpapersReload) {
+                root._pendingWallpapersReload = false
+                root.loadWallpapers(false)
             }
         }
     }
@@ -249,8 +293,9 @@ Scope {
             root.lastError = ""
             colorsFile.reload()
             activeThemeFile.reload()
+            activeWallpaperFile.reload()
             root.loadThemes()
-            root.loadWallpapers()
+            root.loadWallpapers(true)
             if (applyProc.kind === "theme") {
                 root.themeApplied(applyProc.targetId)
             } else {

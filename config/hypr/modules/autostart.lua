@@ -10,7 +10,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("sh -c 'systemctl --user start hyprpolkitagent >/dev/null 2>&1 || /usr/lib/hyprpolkitagent/hyprpolkitagent >/dev/null 2>&1 || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 || true'")
 
 	-- Wallpaper daemon and active theme/wallpaper restoration
-	hl.exec_cmd("awww-daemon")
+	hl.exec_cmd("awww-daemon --no-cache")
 	hl.exec_cmd("~/.local/bin/theme-ctl init")
 
 	-- Primary QuickShell Dynamic Island interface

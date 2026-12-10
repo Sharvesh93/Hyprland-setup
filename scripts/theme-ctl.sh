@@ -48,7 +48,9 @@ MATUGEN_GENERATED="$CONFIG_HOME/matugen/generated"
 
 STATE_DIR="$STATE_HOME/minimal-arch"
 ACTIVE_THEME_FILE="$STATE_DIR/active-theme"
+ACTIVE_WALLPAPER_FILE="$STATE_DIR/active-wallpaper"
 ACTIVE_WALLPAPER_LINK="$HOME/.cache/current_wallpaper"
+THUMB_CACHE_DIR="$CACHE_HOME/minimal-arch/wallpaper-thumbs"
 LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/minimal-arch-theme.lock"
 
 STAGE_DIR=""
@@ -92,33 +94,76 @@ acquire_lock() {
     fi
 }
 
-find_fallback_wallpaper() {
-    local current=""
+write_state_atomic() {
+    local target="$1"
+    local content="$2"
+    local dir tmp
+    dir="$(dirname -- "$target")"
+    mkdir -p -- "$dir"
+    tmp="$(mktemp "$dir/.$(basename -- "$target").XXXXXX")"
+    printf '%s\n' "$content" > "$tmp"
+    mv -f -- "$tmp" "$target"
+}
+
+resolve_abs_path() {
+    python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$1"
+}
+
+is_valid_wallpaper_file() {
+    local path="${1:-}"
+    [[ -n "$path" && -f "$path" && -r "$path" && -s "$path" ]]
+}
+
+read_saved_wallpaper() {
+    local saved=""
+    if [[ -s "$ACTIVE_WALLPAPER_FILE" ]]; then
+        IFS= read -r saved < "$ACTIVE_WALLPAPER_FILE" || true
+        printf '%s\n' "$saved"
+        return 0
+    fi
     if [[ -L "$ACTIVE_WALLPAPER_LINK" || -f "$ACTIVE_WALLPAPER_LINK" ]]; then
-        current="$(readlink -f -- "$ACTIVE_WALLPAPER_LINK" 2>/dev/null || true)"
-        if [[ -n "$current" && -f "$current" ]]; then
-            printf '%s\n' "$current"
+        saved="$(readlink -f -- "$ACTIVE_WALLPAPER_LINK" 2>/dev/null || true)"
+        if [[ -n "$saved" ]]; then
+            printf '%s\n' "$saved"
             return 0
         fi
     fi
+    return 1
+}
 
+save_active_wallpaper() {
+    local wallpaper="$1"
+    local abs_path
+    abs_path="$(resolve_abs_path "$wallpaper")"
+    write_state_atomic "$ACTIVE_WALLPAPER_FILE" "$abs_path"
+}
+
+find_fallback_wallpaper() {
     if [[ -d "$WALLPAPER_DIR" ]]; then
-        find "$WALLPAPER_DIR" -maxdepth 2 -type f \
-            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' \) \
-            | sort | head -n1
+        find -L "$WALLPAPER_DIR" -type f ! -name '.*' \
+            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.gif' \) \
+            -print0 | LC_ALL=C sort -z | tr '\0' '\n' | head -n1
     fi
+}
+
+link_atomic() {
+    local target="$1"
+    local link_path="$2"
+    local dir tmp_link
+    dir="$(dirname -- "$link_path")"
+    mkdir -p -- "$dir"
+    tmp_link="$(mktemp -u "$dir/.$(basename -- "$link_path").XXXXXX")"
+    ln -s -- "$target" "$tmp_link"
+    mv -Tf -- "$tmp_link" "$link_path"
 }
 
 apply_wallpaper_backend() {
     local wallpaper="$1"
 
-    [[ -f "$wallpaper" ]] || die "Wallpaper file does not exist: $wallpaper"
-
-    mkdir -p "$CACHE_HOME" "$HOME/.cache"
-    ln -sfn -- "$wallpaper" "$ACTIVE_WALLPAPER_LINK"
-    if [[ "$CACHE_HOME" != "$HOME/.cache" ]]; then
-        ln -sfn -- "$wallpaper" "$CACHE_HOME/current_wallpaper"
-    fi
+    is_valid_wallpaper_file "$wallpaper" || {
+        log_err "Wallpaper file does not exist or is unreadable: $wallpaper"
+        return 1
+    }
 
     # Only drive Wayland wallpaper backends inside an active Wayland session.
     if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
@@ -128,23 +173,32 @@ apply_wallpaper_backend() {
         fi
 
         if command -v awww >/dev/null 2>&1; then
-            if ! pgrep -x awww-daemon >/dev/null 2>&1; then
-                awww-daemon >/dev/null 2>&1 &
+            if ! awww query >/dev/null 2>&1; then
+                if ! pgrep -u "$UID" -x awww-daemon >/dev/null 2>&1; then
+                    # Close lock FD 9 so the long-lived daemon never holds the flock open.
+                    awww-daemon --no-cache </dev/null >/dev/null 2>&1 9>&- &
+                fi
                 local tries=0
-                while ! pgrep -x awww-daemon >/dev/null 2>&1 && (( tries < 20 )); do
+                while ! awww query >/dev/null 2>&1 && (( tries < 60 )); do
                     sleep 0.05
                     ((tries++))
                 done
-                sleep 0.15
             fi
 
             if ! awww img "$wallpaper" \
                 --transition-type fade \
                 --transition-duration 0.45 \
                 --transition-fps 60 >/dev/null 2>&1; then
-                log_warn "awww failed to set wallpaper (daemon may not be ready)."
+                log_err "awww failed to set wallpaper: $(basename -- "$wallpaper")"
+                return 1
             fi
         fi
+    fi
+
+    # Keep derived cache symlink synchronized for lock screen (hyprlock).
+    link_atomic "$wallpaper" "$ACTIVE_WALLPAPER_LINK"
+    if [[ "$CACHE_HOME" != "$HOME/.cache" ]]; then
+        link_atomic "$wallpaper" "$CACHE_HOME/current_wallpaper"
     fi
 }
 
@@ -498,13 +552,21 @@ PY
 }
 
 cmd_wallpapers_json() {
-    python3 - "$WALLPAPERS_META" "$WALLPAPER_DIR" "$ACTIVE_WALLPAPER_LINK" <<'PY'
+    python3 - "$WALLPAPERS_META" "$WALLPAPER_DIR" "$ACTIVE_WALLPAPER_FILE" "$ACTIVE_WALLPAPER_LINK" "$THUMB_CACHE_DIR" <<'PY'
+import concurrent.futures
+import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 
-meta_path, wall_dir, active_link = sys.argv[1:4]
-exts = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+meta_path, wall_dir, active_file, active_link, thumb_dir = sys.argv[1:6]
+exts = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
+qt_native_exts = {".jpg", ".jpeg", ".png", ".bmp", ".gif"}
+max_sync_thumbs = 24
+
+FFMPEG_BIN = shutil.which("ffmpeg")
 
 meta_by_file = {}
 ordered_files = []
@@ -522,62 +584,216 @@ if os.path.isfile(meta_path):
 
 disk_files = {}
 if os.path.isdir(wall_dir):
-    for root, _, files in os.walk(wall_dir):
+    abs_wall_dir = os.path.abspath(wall_dir)
+    visited_dirs = set()
+    for root, dirs, files in os.walk(abs_wall_dir, followlinks=True):
+        try:
+            rst = os.stat(root)
+            dir_id = (rst.st_dev, rst.st_ino)
+            if dir_id in visited_dirs:
+                dirs[:] = []
+                continue
+            visited_dirs.add(dir_id)
+        except OSError:
+            dirs[:] = []
+            continue
+
+        kept_dirs = []
+        for d in sorted(dirs):
+            if d.startswith("."):
+                continue
+            dp = os.path.join(root, d)
+            try:
+                dst = os.stat(dp)
+                if (dst.st_dev, dst.st_ino) not in visited_dirs:
+                    kept_dirs.append(d)
+            except OSError:
+                continue
+        dirs[:] = kept_dirs
+
         for fn in sorted(files):
+            if fn.startswith("."):
+                continue
             if os.path.splitext(fn)[1].lower() in exts:
-                full = os.path.join(root, fn)
-                rel = os.path.relpath(full, wall_dir)
-                disk_files[rel] = full
+                full = os.path.abspath(os.path.join(root, fn))
+                try:
+                    if os.path.isfile(full) and os.path.getsize(full) > 0 and os.access(full, os.R_OK):
+                        rel = os.path.relpath(full, abs_wall_dir)
+                        disk_files[rel] = full
+                except OSError:
+                    continue
 
 current = ""
-if os.path.exists(active_link):
-    current = os.path.realpath(active_link)
+if os.path.isfile(active_file):
+    try:
+        with open(active_file, "r", encoding="utf-8") as f:
+            cand = f.readline().strip()
+        if cand and os.path.isfile(cand) and os.path.getsize(cand) > 0:
+            current = os.path.abspath(cand)
+    except OSError:
+        pass
+elif os.path.exists(active_link):
+    cand = os.path.realpath(active_link)
+    if cand and os.path.isfile(cand) and os.path.getsize(cand) > 0:
+        current = cand
 
-entries = []
+current_real = os.path.realpath(current) if current else ""
+
+ordered_rels = []
 seen = set()
-
 for rel in ordered_files + sorted(disk_files.keys()):
     if rel in seen or rel not in disk_files:
         continue
     seen.add(rel)
+    ordered_rels.append(rel)
+
+os.makedirs(thumb_dir, exist_ok=True)
+thumb_map = {}
+expected_thumb_names = set()
+missing_items = []
+
+for rel in ordered_rels:
+    full = disk_files[rel]
+    try:
+        st = os.stat(full)
+        real = os.path.realpath(full)
+    except OSError:
+        thumb_map[rel] = ""
+        continue
+    key_raw = f"{real}\0{st.st_mtime_ns}\0{st.st_size}".encode("utf-8")
+    key = hashlib.sha256(key_raw).hexdigest()[:24]
+    jpg_name = f"{key}.jpg"
+    png_name = f"{key}.png"
+    jpg_path = os.path.join(thumb_dir, jpg_name)
+    png_path = os.path.join(thumb_dir, png_name)
+    expected_thumb_names.add(jpg_name)
+    expected_thumb_names.add(png_name)
+
+    if os.path.isfile(jpg_path) and os.path.getsize(jpg_path) > 0:
+        thumb_map[rel] = jpg_path
+    elif os.path.isfile(png_path) and os.path.getsize(png_path) > 0:
+        thumb_map[rel] = png_path
+    else:
+        thumb_map[rel] = ""
+        ext = os.path.splitext(full)[1].lower()
+        priority = 0 if ext not in qt_native_exts else 1
+        missing_items.append((priority, rel, full, key))
+
+missing_items.sort(key=lambda item: item[0])
+batch = missing_items[:max_sync_thumbs]
+thumbs_pending = len(missing_items) > max_sync_thumbs
+
+if batch:
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        HAS_PIXBUF = True
+    except Exception:
+        HAS_PIXBUF = False
+
+    def generate_thumb(item):
+        _, rel, full, key = item
+        out_jpg = os.path.join(thumb_dir, f"{key}.jpg")
+        out_png = os.path.join(thumb_dir, f"{key}.png")
+        pid = os.getpid()
+
+        if HAS_PIXBUF:
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(full, 320, 200, True)
+                if pb is not None:
+                    oriented = pb.apply_embedded_orientation()
+                    if oriented is not None:
+                        pb = oriented
+                    if pb.get_has_alpha():
+                        tmp = os.path.join(thumb_dir, f".{key}.{pid}.tmp.png")
+                        pb.savev(tmp, "png", [], [])
+                        os.replace(tmp, out_png)
+                        return (rel, out_png)
+                    tmp = os.path.join(thumb_dir, f".{key}.{pid}.tmp.jpg")
+                    pb.savev(tmp, "jpeg", ["quality"], ["88"])
+                    os.replace(tmp, out_jpg)
+                    return (rel, out_jpg)
+            except Exception:
+                pass
+
+        if FFMPEG_BIN:
+            tmp = os.path.join(thumb_dir, f".{key}.{pid}.tmp.jpg")
+            try:
+                proc = subprocess.run(
+                    [
+                        FFMPEG_BIN, "-y", "-v", "error", "-i", full,
+                        "-vf", "scale=320:200:force_original_aspect_ratio=increase,crop=320:200",
+                        "-frames:v", "1", "-q:v", "4", tmp,
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=10,
+                )
+                if proc.returncode == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
+                    os.replace(tmp, out_jpg)
+                    return (rel, out_jpg)
+            except Exception:
+                pass
+            finally:
+                if os.path.exists(tmp):
+                    try:
+                        os.unlink(tmp)
+                    except OSError:
+                        pass
+
+        return (rel, "")
+
+    workers = min(4, len(batch))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+        for rel, tpath in ex.map(generate_thumb, batch):
+            if tpath:
+                thumb_map[rel] = tpath
+
+# Prune obsolete cached thumbnails once all entries are accounted for.
+if not thumbs_pending:
+    try:
+        for fn in os.listdir(thumb_dir):
+            if fn.startswith("."):
+                continue
+            if fn not in expected_thumb_names:
+                try:
+                    os.unlink(os.path.join(thumb_dir, fn))
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+entries = []
+for rel in ordered_rels:
     full = disk_files[rel]
     meta = meta_by_file.get(rel, {})
     title = meta.get("title") or os.path.splitext(os.path.basename(rel))[0].replace("-", " ").replace("_", " ")
     entries.append({
         "file": rel,
         "path": full,
+        "thumb": thumb_map.get(rel, ""),
         "title": title,
         "theme": meta.get("theme", ""),
-        "active": os.path.realpath(full) == current,
+        "active": bool(current_real and os.path.realpath(full) == current_real),
     })
 
-print(json.dumps({"current": current, "wallpapers": entries}, indent=2))
+print(json.dumps({
+    "current": current,
+    "thumbs_pending": thumbs_pending,
+    "wallpapers": entries,
+}, indent=2))
 PY
 }
 
-cmd_apply() {
+_cmd_apply_locked() {
     local theme_id="${1:-}"
-    shift || true
-
-    local no_wallpaper=false
-    local require_matugen=false
-    while (( $# > 0 )); do
-        case "$1" in
-            --no-wallpaper) no_wallpaper=true ;;
-            --require-matugen) require_matugen=true ;;
-            *) die "Unknown flag for apply: $1" ;;
-        esac
-        shift
-    done
-
-    [[ -n "$theme_id" ]] || die "Usage: theme-ctl apply <theme-id>"
-    require_cmd jq
+    local no_wallpaper="${2:-false}"
+    local require_matugen="${3:-false}"
 
     local theme_json="$PRESETS_DIR/$theme_id/theme.json"
     [[ -f "$theme_json" ]] || die "Unknown theme '$theme_id' (missing $theme_json)."
     jq empty "$theme_json" >/dev/null 2>&1 || die "Malformed theme JSON: $theme_json"
-
-    acquire_lock
 
     local theme_name wallpaper_name matugen_input source_color scheme gtk_theme icon_theme
     theme_name="$(jq -r '.name // .id' "$theme_json")"
@@ -589,7 +805,7 @@ cmd_apply() {
     icon_theme="$(jq -r '.icon_theme // "Adwaita"' "$theme_json")"
 
     local resolved_wallpaper=""
-    if [[ -n "$wallpaper_name" && -f "$WALLPAPER_DIR/$wallpaper_name" ]]; then
+    if [[ -n "$wallpaper_name" ]] && is_valid_wallpaper_file "$WALLPAPER_DIR/$wallpaper_name"; then
         resolved_wallpaper="$WALLPAPER_DIR/$wallpaper_name"
     else
         if [[ -n "$wallpaper_name" ]]; then
@@ -625,15 +841,13 @@ cmd_apply() {
     validate_staged_outputs "$STAGE_DIR"
 
     if [[ "$no_wallpaper" == false && -n "$resolved_wallpaper" ]]; then
-        apply_wallpaper_backend "$resolved_wallpaper"
+        apply_wallpaper_backend "$resolved_wallpaper" || \
+            die "Failed applying wallpaper '$(basename "$resolved_wallpaper")'. Previous state preserved."
+        save_active_wallpaper "$resolved_wallpaper"
     fi
 
     commit_staged_outputs "$STAGE_DIR"
-
-    local tmp_state
-    tmp_state="$(mktemp "$STATE_DIR/.active-theme.XXXXXX")"
-    printf '%s\n' "$theme_id" > "$tmp_state"
-    mv -f "$tmp_state" "$ACTIVE_THEME_FILE"
+    write_state_atomic "$ACTIVE_THEME_FILE" "$theme_id"
 
     reload_components "$gtk_theme" "$icon_theme"
 
@@ -643,48 +857,95 @@ cmd_apply() {
     fi
 }
 
-cmd_wallpaper() {
-    local wallpaper="${1:-}"
-    shift || true
+cmd_apply() {
+    local theme_id=""
+    local no_wallpaper=false
+    local require_matugen=false
+    while (( $# > 0 )); do
+        case "$1" in
+            --no-wallpaper) no_wallpaper=true ;;
+            --require-matugen) require_matugen=true ;;
+            -*) die "Unknown flag for apply: $1" ;;
+            *)
+                if [[ -z "$theme_id" ]]; then
+                    theme_id="$1"
+                else
+                    die "Unexpected argument for apply: $1"
+                fi
+                ;;
+        esac
+        shift
+    done
 
+    [[ -n "$theme_id" ]] || die "Usage: theme-ctl apply <theme-id>"
+    require_cmd jq
+    [[ -f "$PRESETS_DIR/$theme_id/theme.json" ]] || die "Unknown theme '$theme_id' (missing $PRESETS_DIR/$theme_id/theme.json)."
+
+    acquire_lock
+    _cmd_apply_locked "$theme_id" "$no_wallpaper" "$require_matugen"
+}
+
+_generate_and_commit_for_wallpaper() {
+    local wallpaper="$1"
+    local require_matugen="${2:-false}"
+
+    if command -v matugen >/dev/null 2>&1; then
+        STAGE_DIR="$(mktemp -d)"
+        if ! generate_with_matugen "image" "$wallpaper" "scheme-tonal-spot" "$STAGE_DIR"; then
+            die "Matugen failed for wallpaper '$(basename "$wallpaper")'. Previous colors preserved."
+        fi
+        validate_staged_outputs "$STAGE_DIR"
+        apply_wallpaper_backend "$wallpaper" || \
+            die "Failed applying wallpaper '$(basename "$wallpaper")'. Previous state preserved."
+        commit_staged_outputs "$STAGE_DIR"
+        save_active_wallpaper "$wallpaper"
+        reload_components
+    elif [[ "$require_matugen" == true ]]; then
+        die "matugen is required (--require-matugen) but not installed."
+    else
+        log_warn "matugen not installed; applying wallpaper without regenerating colors."
+        apply_wallpaper_backend "$wallpaper" || \
+            die "Failed applying wallpaper '$(basename "$wallpaper")'. Previous state preserved."
+        save_active_wallpaper "$wallpaper"
+        if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v qs >/dev/null 2>&1; then
+            qs ipc call island refreshTheme >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+cmd_wallpaper() {
+    local wallpaper=""
     local no_matugen=false
     local require_matugen=false
     while (( $# > 0 )); do
         case "$1" in
             --no-matugen) no_matugen=true ;;
             --require-matugen) require_matugen=true ;;
-            *) die "Unknown flag for wallpaper: $1" ;;
+            -*) die "Unknown flag for wallpaper: $1" ;;
+            *)
+                if [[ -z "$wallpaper" ]]; then
+                    wallpaper="$1"
+                else
+                    die "Unexpected argument for wallpaper: $1"
+                fi
+                ;;
         esac
         shift
     done
 
     [[ -n "$wallpaper" ]] || die "Usage: theme-ctl wallpaper <path>"
     [[ "$wallpaper" = /* ]] || wallpaper="$WALLPAPER_DIR/$wallpaper"
-    [[ -f "$wallpaper" ]] || die "Wallpaper not found: $wallpaper"
+    wallpaper="$(resolve_abs_path "$wallpaper")"
+    is_valid_wallpaper_file "$wallpaper" || die "Wallpaper not found or unreadable: $wallpaper"
 
     acquire_lock
 
     if [[ "$no_matugen" == false ]]; then
-        if command -v matugen >/dev/null 2>&1; then
-            STAGE_DIR="$(mktemp -d)"
-            if ! generate_with_matugen "image" "$wallpaper" "scheme-tonal-spot" "$STAGE_DIR"; then
-                die "Matugen failed for wallpaper '$(basename "$wallpaper")'. Previous colors preserved."
-            fi
-            validate_staged_outputs "$STAGE_DIR"
-            apply_wallpaper_backend "$wallpaper"
-            commit_staged_outputs "$STAGE_DIR"
-            reload_components
-        elif [[ "$require_matugen" == true ]]; then
-            die "matugen is required (--require-matugen) but not installed."
-        else
-            log_warn "matugen not installed; applying wallpaper without regenerating colors."
-            apply_wallpaper_backend "$wallpaper"
-            if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v qs >/dev/null 2>&1; then
-                qs ipc call island refreshTheme >/dev/null 2>&1 || true
-            fi
-        fi
+        _generate_and_commit_for_wallpaper "$wallpaper" "$require_matugen"
     else
-        apply_wallpaper_backend "$wallpaper"
+        apply_wallpaper_backend "$wallpaper" || \
+            die "Failed applying wallpaper '$(basename "$wallpaper")'. Previous state preserved."
+        save_active_wallpaper "$wallpaper"
     fi
 
     log_info "Applied wallpaper: $(basename "$wallpaper")"
@@ -693,24 +954,91 @@ cmd_wallpaper() {
 cmd_random_wallpaper() {
     local -a candidates=()
     if [[ -d "$WALLPAPER_DIR" ]]; then
-        mapfile -t candidates < <(
-            find "$WALLPAPER_DIR" -type f \
-                \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' \) \
-                -print | sort
+        mapfile -d '' -t candidates < <(
+            find -L "$WALLPAPER_DIR" -type f ! -name '.*' \
+                \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.gif' \) \
+                -print0 | LC_ALL=C sort -z
         )
     fi
     (( ${#candidates[@]} > 0 )) || die "No wallpapers found in $WALLPAPER_DIR"
     cmd_wallpaper "${candidates[RANDOM % ${#candidates[@]}]}"
 }
 
+_generated_outputs_present() {
+    [[ -s "$CONFIG_HOME/quickshell/themes/colors.json" ]] && \
+    [[ -s "$CONFIG_HOME/hypr/colors.conf" ]]
+}
+
 cmd_init() {
+    require_cmd jq
+    acquire_lock
+
     local active
     active="$(cmd_current)"
-    if [[ -f "$PRESETS_DIR/$active/theme.json" ]]; then
-        cmd_apply "$active"
-    else
-        cmd_apply "graphite"
+    [[ -f "$PRESETS_DIR/$active/theme.json" ]] || active="graphite"
+
+    local saved_wp=""
+    saved_wp="$(read_saved_wallpaper || true)"
+
+    if [[ -n "$saved_wp" ]]; then
+        if is_valid_wallpaper_file "$saved_wp"; then
+            if apply_wallpaper_backend "$saved_wp"; then
+                save_active_wallpaper "$saved_wp"
+                if ! _generated_outputs_present; then
+                    if command -v matugen >/dev/null 2>&1; then
+                        STAGE_DIR="$(mktemp -d)"
+                        if generate_with_matugen "image" "$saved_wp" "scheme-tonal-spot" "$STAGE_DIR"; then
+                            validate_staged_outputs "$STAGE_DIR"
+                            commit_staged_outputs "$STAGE_DIR"
+                        fi
+                    else
+                        STAGE_DIR="$(mktemp -d)"
+                        if render_fallback_templates "$PRESETS_DIR/$active/theme.json" "$STAGE_DIR"; then
+                            validate_staged_outputs "$STAGE_DIR"
+                            commit_staged_outputs "$STAGE_DIR"
+                        fi
+                    fi
+                fi
+                log_info "Restored wallpaper: $(basename "$saved_wp")"
+                return 0
+            fi
+            log_warn "Failed restoring saved wallpaper '$saved_wp'; trying fallback."
+        else
+            log_warn "Saved wallpaper unavailable: $saved_wp"
+        fi
+
+        local fallback_wp=""
+        local preset_wp=""
+        preset_wp="$(jq -r '.wallpaper // empty' "$PRESETS_DIR/$active/theme.json" 2>/dev/null || true)"
+        if [[ -n "$preset_wp" ]] && is_valid_wallpaper_file "$WALLPAPER_DIR/$preset_wp"; then
+            fallback_wp="$WALLPAPER_DIR/$preset_wp"
+        else
+            fallback_wp="$(find_fallback_wallpaper || true)"
+        fi
+
+        if [[ -n "$fallback_wp" ]] && is_valid_wallpaper_file "$fallback_wp"; then
+            log_warn "Using fallback wallpaper: $(basename "$fallback_wp")"
+            if apply_wallpaper_backend "$fallback_wp"; then
+                save_active_wallpaper "$fallback_wp"
+            fi
+            if ! _generated_outputs_present; then
+                STAGE_DIR="$(mktemp -d)"
+                if command -v matugen >/dev/null 2>&1 && generate_with_matugen "image" "$fallback_wp" "scheme-tonal-spot" "$STAGE_DIR"; then
+                    validate_staged_outputs "$STAGE_DIR"
+                    commit_staged_outputs "$STAGE_DIR"
+                elif render_fallback_templates "$PRESETS_DIR/$active/theme.json" "$STAGE_DIR"; then
+                    validate_staged_outputs "$STAGE_DIR"
+                    commit_staged_outputs "$STAGE_DIR"
+                fi
+            fi
+            return 0
+        fi
+
+        log_warn "No fallback wallpapers found in $WALLPAPER_DIR."
+        return 0
     fi
+
+    _cmd_apply_locked "$active" false false
 }
 
 case "${1:-}" in

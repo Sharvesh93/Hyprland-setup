@@ -53,9 +53,11 @@ else
 fi
 
 # Apply initial or active theme (skip re-applying if already active unless --force-init)
-ACTIVE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/minimal-arch/active-theme"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/minimal-arch"
+ACTIVE_FILE="$STATE_DIR/active-theme"
+ACTIVE_WALLPAPER_FILE="$STATE_DIR/active-wallpaper"
 if [[ -x "$THEME_CTL" ]]; then
-    if [[ "$FORCE_INIT" == true || ! -s "$ACTIVE_FILE" || ! -e "$HOME/.cache/current_wallpaper" ]]; then
+    if [[ "$FORCE_INIT" == true || ! -s "$ACTIVE_FILE" || ( ! -s "$ACTIVE_WALLPAPER_FILE" && ! -e "$HOME/.cache/current_wallpaper" ) ]]; then
         log "Initializing active theme and Matugen tokens..."
         if "$THEME_CTL" init; then
             success "Theme initialized."
@@ -63,9 +65,10 @@ if [[ -x "$THEME_CTL" ]]; then
             warn "Theme initialization returned non-zero; run '$THEME_CTL init' inside your session."
         fi
     else
-        info "Active theme already initialized ($(cat "$ACTIVE_FILE")); syncing generated templates."
+        info "Active theme already initialized ($(cat "$ACTIVE_FILE")); syncing wallpaper and templates."
         "$THEME_CTL" init >/dev/null 2>&1 || true
     fi
+    "$THEME_CTL" wallpapers-json >/dev/null 2>&1 || true
 else
     warn "theme-ctl not found at $THEME_CTL; skipping initial theme application."
 fi
