@@ -14,7 +14,7 @@ hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch exit"))
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch exit"))
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("code"))
 hl.bind(mainMod .. " + SHIFT + O", hl.dsp.exec_cmd("obsidian"))
-hl.bind(mainMod .. " + SHIFT + CTRL + SPACE", hl.dsp.exec_cmd("flatpak run com.valvesoftware.Steam"))
+hl.bind(mainMod .. " + SHIFT + CTRL + SPACE", hl.dsp.exec_cmd("steam"))
 
 -- =========================================================================
 -- QUICKSHELL DYNAMIC ISLAND & LAUNCHERS
