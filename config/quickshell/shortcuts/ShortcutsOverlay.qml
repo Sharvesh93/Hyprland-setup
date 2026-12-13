@@ -186,7 +186,7 @@ PanelWindow {
                     text: String(keyCapRect.modelData)
                     color: "#e6ebf5"
                     font.family: capRow.motion.monoFamily
-                    font.pixelSize: 10.5
+                    font.pixelSize: 11
                     font.weight: Font.Medium
                 }
             }
@@ -220,7 +220,7 @@ PanelWindow {
                     text: String(altKeyCapRect.modelData)
                     color: "#e6ebf5"
                     font.family: capRow.motion.monoFamily
-                    font.pixelSize: 10.5
+                    font.pixelSize: 11
                     font.weight: Font.Medium
                 }
             }
@@ -265,7 +265,7 @@ PanelWindow {
                     text: catCard.categoryData.title
                     color: catCard.theme.textPrimary
                     font.family: catCard.motion.fontFamily
-                    font.pixelSize: 12.5
+                    font.pixelSize: 13
                     font.weight: Font.DemiBold
                     font.letterSpacing: -0.15
                     elide: Text.ElideRight
@@ -548,7 +548,7 @@ PanelWindow {
                             : "No matching shortcuts"
                         color: shortcutsWindow.theme.textSecondary
                         font.family: shortcutsWindow.motion.fontFamily
-                        font.pixelSize: 12.5
+                        font.pixelSize: 13
                     }
                 }
             }
