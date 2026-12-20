@@ -75,12 +75,8 @@
       "name": "QuickShell",
       "description": "Centered Dynamic Island floating bar, Control Center, theme & wallpaper pickers",
       "default_enabled": true,
-      "repo_paths": [
-        "config/quickshell"
-      ],
-      "targets": [
-        "~/.config/quickshell"
-      ],
+      "repo_paths": ["config/quickshell"],
+      "targets": ["~/.config/quickshell"],
       "marked_blocks": [
         {
           "file": "~/.config/hypr/autostart.lua",
@@ -93,11 +89,7 @@
           "end": "-- <<< minimal-arch-glass <<<"
         }
       ],
-      "packages": [
-        "quickshell",
-        "qt5-wayland",
-        "qt6-wayland"
-      ],
+      "packages": ["quickshell", "qt5-wayland", "qt6-wayland"],
       "services": []
     },
     {
@@ -105,17 +97,9 @@
       "name": "Rofi",
       "description": "Application launcher, clipboard picker, and power menu",
       "default_enabled": true,
-      "repo_paths": [
-        "config/rofi"
-      ],
-      "targets": [
-        "~/.config/rofi"
-      ],
-      "packages": [
-        "rofi",
-        "wl-clipboard",
-        "cliphist"
-      ],
+      "repo_paths": ["config/rofi"],
+      "targets": ["~/.config/rofi"],
+      "packages": ["rofi", "wl-clipboard", "cliphist"],
       "services": []
     },
     {
@@ -123,15 +107,9 @@
       "name": "Kitty",
       "description": "Hardware-accelerated translucent terminal emulator",
       "default_enabled": true,
-      "repo_paths": [
-        "config/kitty"
-      ],
-      "targets": [
-        "~/.config/kitty"
-      ],
-      "packages": [
-        "kitty"
-      ],
+      "repo_paths": ["config/kitty"],
+      "targets": ["~/.config/kitty"],
+      "packages": ["kitty"],
       "services": []
     },
     {
@@ -139,16 +117,9 @@
       "name": "SwayNC",
       "description": "Liquid-glass notification center and alerts",
       "default_enabled": true,
-      "repo_paths": [
-        "config/swaync"
-      ],
-      "targets": [
-        "~/.config/swaync"
-      ],
-      "packages": [
-        "swaync",
-        "libnotify"
-      ],
+      "repo_paths": ["config/swaync"],
+      "targets": ["~/.config/swaync"],
+      "packages": ["swaync", "libnotify"],
       "services": []
     },
     {
@@ -156,12 +127,8 @@
       "name": "Zsh",
       "description": "Lightweight Zsh configuration with completions and prompt integration",
       "default_enabled": true,
-      "repo_paths": [
-        "config/zsh"
-      ],
-      "targets": [
-        "~/.config/zsh"
-      ],
+      "repo_paths": ["config/zsh"],
+      "targets": ["~/.config/zsh"],
       "marked_blocks": [
         {
           "file": "~/.zshrc",
@@ -185,12 +152,8 @@
       "name": "Neovim",
       "description": "LazyVim development environment with LSP, formatting, and theme sync",
       "default_enabled": false,
-      "repo_paths": [
-        "config/nvim"
-      ],
-      "targets": [
-        "~/.config/nvim"
-      ],
+      "repo_paths": ["config/nvim"],
+      "targets": ["~/.config/nvim"],
       "packages": [
         "neovim",
         "ripgrep",
@@ -211,19 +174,12 @@
       "name": "Hyprlock and Hypridle",
       "description": "Lock screen layout and automatic idle/suspend manager",
       "default_enabled": true,
-      "repo_paths": [
-        "config/hypr/hyprlock.conf",
-        "config/hypr/hypridle.conf"
-      ],
+      "repo_paths": ["config/hypr/hyprlock.conf", "config/hypr/hypridle.conf"],
       "targets": [
         "~/.config/hypr/hyprlock.conf",
         "~/.config/hypr/hypridle.conf"
       ],
-      "packages": [
-        "hyprlock",
-        "hypridle",
-        "hyprsunset"
-      ],
+      "packages": ["hyprlock", "hypridle", "hyprsunset"],
       "services": []
     },
     {
@@ -244,12 +200,7 @@
         "~/.local/bin/theme-ctl",
         "~/.local/bin/wallpaper.sh"
       ],
-      "packages": [
-        "matugen",
-        "awww",
-        "jq",
-        "python"
-      ],
+      "packages": ["matugen", "awww", "jq", "python"],
       "services": []
     },
     {
@@ -257,11 +208,7 @@
       "name": "GTK and fonts",
       "description": "GTK 3/4 dark styling and UI/monospace Fontconfig defaults",
       "default_enabled": true,
-      "repo_paths": [
-        "config/gtk-3.0",
-        "config/gtk-4.0",
-        "config/fontconfig"
-      ],
+      "repo_paths": ["config/gtk-3.0", "config/gtk-4.0", "config/fontconfig"],
       "targets": [
         "~/.config/gtk-3.0",
         "~/.config/gtk-4.0",
