@@ -68,8 +68,8 @@ PanelWindow {
     // Responsive bounds so panels never overflow smaller displays (e.g., 1280x720)
     readonly property int availableWidth: Math.max(320, (screen ? screen.width - 32 : 680))
     readonly property int availableHeight: Math.max(260, (screen ? screen.height - 64 : 520))
-    // Expanded Waybar aligns horizontally with Hyprland outer gaps (8px each side).
-    readonly property int waybarWidth: Math.max(collapsedPill.compactWidth, (screen ? screen.width - 16 : 960))
+    // Full-width rectangular status bar spans the entire screen edge-to-edge.
+    readonly property int waybarWidth: Math.max(collapsedPill.compactWidth, (screen ? screen.width : 1280))
 
     readonly property int desiredWidth: {
         if (expanded) {
@@ -101,9 +101,13 @@ PanelWindow {
 
     anchors {
         top: true
+        left: true
+        right: true
     }
     margins {
         top: 0
+        left: 0
+        right: 0
     }
 
     // Extra side/bottom padding accommodates soft depth shadow rings without clipping.
@@ -153,7 +157,10 @@ PanelWindow {
             motion: islandWindow.motion
             elevated: islandWindow.expanded
             topAttached: true
-            cornerRadius: islandWindow.expanded ? islandWindow.motion.islandRadius : islandWindow.motion.pillRadius
+            fullWidth: !islandWindow.expanded && islandWindow.waybarMode
+            cornerRadius: islandWindow.expanded
+                ? islandWindow.motion.islandRadius
+                : (islandWindow.waybarMode ? 0 : islandWindow.motion.pillRadius)
 
             anchors.top: parent.top
             anchors.topMargin: 0

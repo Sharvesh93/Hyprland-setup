@@ -45,8 +45,10 @@ Item {
     readonly property int fixedBatLabelWidth: Math.ceil(batWidth100.width)
 
     readonly property int horizontalPad: 17
+    readonly property int waybarPad: 12
     readonly property int itemGap: 6
-    readonly property real compactContentWidth: leftCore.implicitWidth + itemGap + clockBtn.implicitWidth + itemGap + rightCore.implicitWidth
+    readonly property real compactLeftWidth: launcherBtn.width + itemGap + leftDivider.width
+    readonly property real compactContentWidth: compactLeftWidth + itemGap + clockBtn.implicitWidth + itemGap + rightCore.implicitWidth
     readonly property int compactWidth: Math.max(412, Math.ceil(compactContentWidth) + horizontalPad * 2)
     readonly property real compactStartX: (compactWidth - compactContentWidth) / 2
 
@@ -54,30 +56,29 @@ Item {
     readonly property real morphProgress: Math.max(0, Math.min(1, (width - compactWidth) / expandSpan))
     readonly property real waybarReveal: Math.max(0, Math.min(1, (morphProgress - 0.22) / 0.58))
 
-    readonly property real leftCompactX: compactStartX
-    readonly property real leftWaybarX: horizontalPad
-    readonly property real centerCompactX: compactStartX + leftCore.implicitWidth + itemGap
-    readonly property real centerWaybarX: (width - clockBtn.implicitWidth) / 2
+    readonly property real launcherCompactX: compactStartX
+    readonly property real launcherWaybarX: (width - launcherBtn.width) / 2
     readonly property real rightCompactX: centerCompactX + clockBtn.implicitWidth + itemGap
-    readonly property real rightWaybarX: width - horizontalPad - rightCore.implicitWidth
+    readonly property real rightWaybarX: width - waybarPad - rightCore.implicitWidth
+    readonly property real centerCompactX: compactStartX + compactLeftWidth + itemGap
+    readonly property real centerWaybarX: rightWaybarX - itemGap - clockBtn.implicitWidth
 
-    readonly property bool hasVisibleIndicators: root.system.hasMic
-        || root.system.hasBacklight
-        || root.system.hasDnd
-        || root.system.hasNightLight
-        || root.system.hasPowerProfiles
-
-    // Hyprland workspaces state for Waybar mode
+    // Hyprland workspaces state for full-width status bar mode
     readonly property var hyprMonitor: root.monitorScreen
         ? Hyprland.monitorFor(root.monitorScreen)
         : Hyprland.focusedMonitor
     readonly property int activeWorkspaceId: (hyprMonitor && hyprMonitor.activeWorkspace)
         ? hyprMonitor.activeWorkspace.id
         : (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1)
-    property int workspaceRev: 0
+    property var workspaceList: [
+        { id: 1, occupied: false },
+        { id: 2, occupied: false },
+        { id: 3, occupied: false },
+        { id: 4, occupied: false },
+        { id: 5, occupied: false }
+    ]
 
-    readonly property var workspaceList: {
-        const _rev = root.workspaceRev
+    function rebuildWorkspaceList() {
         const activeId = root.activeWorkspaceId
         const raw = Hyprland.workspaces ? Hyprland.workspaces.values : []
         const byId = {}
@@ -96,28 +97,58 @@ Item {
         }
         ids.sort(function(a, b) { return a - b })
 
-        const list = []
+        const next = []
         for (let j = 0; j < ids.length; j++) {
             const id = ids[j]
             const wsObj = byId[id] || null
             const count = wsObj && wsObj.toplevels && wsObj.toplevels.values
                 ? wsObj.toplevels.values.length
                 : 0
-            list.push({
+            next.push({
                 id: id,
-                active: id === activeId,
                 occupied: count > 0
             })
         }
-        return list
+
+        // Only replace the array when IDs or occupancy change so delegates keep smooth transitions.
+        let changed = next.length !== root.workspaceList.length
+        if (!changed) {
+            for (let k = 0; k < next.length; k++) {
+                if (next[k].id !== root.workspaceList[k].id || next[k].occupied !== root.workspaceList[k].occupied) {
+                    changed = true
+                    break
+                }
+            }
+        }
+        if (changed) {
+            root.workspaceList = next
+        }
     }
+
+    readonly property var activeWorkspaceGeom: {
+        const spacing = 3
+        let cursorX = 0
+        for (let i = 0; i < root.workspaceList.length; i++) {
+            const ws = root.workspaceList[i]
+            const w = ws.id >= 10 ? 26 : 22
+            if (ws.id === root.activeWorkspaceId) {
+                return { found: true, x: cursorX, width: w }
+            }
+            cursorX += w + spacing
+        }
+        return { found: false, x: 0, width: 22 }
+    }
+
+    onActiveWorkspaceIdChanged: root.rebuildWorkspaceList()
+
+    Component.onCompleted: root.rebuildWorkspaceList()
 
     function stepWorkspace(delta) {
         const list = root.workspaceList
         if (!list || list.length === 0) return
         let idx = 0
         for (let i = 0; i < list.length; i++) {
-            if (list[i].active) {
+            if (list[i].id === root.activeWorkspaceId) {
                 idx = i
                 break
             }
@@ -137,7 +168,7 @@ Item {
                     || name === "openwindow" || name === "closewindow" || name === "movewindowv2") {
                 Hyprland.refreshMonitors()
                 Hyprland.refreshWorkspaces()
-                root.workspaceRev++
+                root.rebuildWorkspaceList()
             }
         }
     }
@@ -145,146 +176,251 @@ Item {
     implicitWidth: waybarMode ? waybarTargetWidth : compactWidth
     implicitHeight: root.motion.pillHeight
 
-    // Left core: Application launcher emblem + hairline divider
-    RowLayout {
-        id: leftCore
+    // Spider-Man vector emblem: left side in Dynamic Island mode, screen-centered in full-width bar mode
+    Rectangle {
+        id: launcherBtn
+        readonly property bool hovered: launcherMouse.containsMouse
+        readonly property bool pressed: launcherMouse.pressed
+
         anchors.verticalCenter: parent.verticalCenter
-        x: root.leftCompactX + (root.leftWaybarX - root.leftCompactX) * root.morphProgress
-        spacing: root.itemGap
+        x: root.launcherCompactX + (root.launcherWaybarX - root.launcherCompactX) * root.morphProgress
+        width: 28
+        height: 22
+        radius: 11
+        color: pressed
+            ? root.theme.glassTilePressed
+            : (hovered ? root.theme.glassHighlight : "transparent")
+        border.width: 1
+        border.color: hovered ? root.theme.glassBorder : "transparent"
+        clip: true
 
-        // Application launcher button (Spider-Man vector emblem, neutral frosted white)
-        Rectangle {
-            id: launcherBtn
-            readonly property bool hovered: launcherMouse.containsMouse
-            readonly property bool pressed: launcherMouse.pressed
+        Behavior on color {
+            ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
+        }
+        Behavior on border.color {
+            ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
+        }
 
-            Layout.preferredWidth: 28
-            Layout.preferredHeight: 22
-            Layout.alignment: Qt.AlignVCenter
-            radius: 11
-            color: pressed
-                ? root.theme.glassTilePressed
-                : (hovered ? root.theme.glassHighlight : "transparent")
-            border.width: 1
-            border.color: hovered ? root.theme.glassBorder : "transparent"
-            clip: true
+        SpiderEmblem {
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: launcherBtn.hovered && !launcherBtn.pressed ? -0.5 : 0
+            size: 14
+            color: launcherBtn.hovered ? "#ffffff" : root.theme.textPrimary
 
+            Behavior on anchors.verticalCenterOffset {
+                NumberAnimation { duration: 110; easing.type: Easing.OutQuad }
+            }
             Behavior on color {
                 ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
             }
-            Behavior on border.color {
-                ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-            }
-
-            SpiderEmblem {
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: launcherBtn.hovered && !launcherBtn.pressed ? -0.5 : 0
-                size: 14
-                color: launcherBtn.hovered ? "#ffffff" : root.theme.textPrimary
-
-                Behavior on anchors.verticalCenterOffset {
-                    NumberAnimation { duration: 110; easing.type: Easing.OutQuad }
-                }
-                Behavior on color {
-                    ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-                }
-            }
-
-            MouseArea {
-                id: launcherMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.system.launchAppMenu()
-            }
         }
 
-        // Crisp hairline divider
-        Rectangle {
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: 12
-            Layout.alignment: Qt.AlignVCenter
-            color: root.theme.glassBorder
+        MouseArea {
+            id: launcherMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.system.launchAppMenu()
         }
     }
 
-    // Waybar Left Section: Hyprland workspaces (fades in smoothly after horizontal expansion)
+    // Crisp hairline divider (visible in Dynamic Island mode; fades out when spider moves to center)
+    Rectangle {
+        id: leftDivider
+        anchors.verticalCenter: parent.verticalCenter
+        x: launcherBtn.x + launcherBtn.width + root.itemGap
+        width: 1
+        height: 12
+        color: root.theme.glassBorder
+        opacity: 1 - root.morphProgress
+        visible: opacity > 0.01
+    }
+
+    // Full-width bar Left Section: Hyprland workspaces with smooth sliding active indicator
     Item {
         id: workspacesContainer
-        readonly property real availableSpace: Math.max(0, clockBtn.x - x - root.itemGap)
+        readonly property real availableSpace: Math.max(0, launcherBtn.x - x - root.itemGap)
+        property bool indicatorReady: false
+
+        function syncIndicator(instant) {
+            const geom = root.activeWorkspaceGeom
+            if (!geom.found) {
+                wsActiveIndicator.visible = false
+                return
+            }
+            if (instant || !indicatorReady || !workspacesContainer.visible) {
+                wsActiveIndicator.animateMove = false
+                wsActiveIndicator.x = geom.x
+                wsActiveIndicator.width = geom.width
+                wsActiveIndicator.visible = true
+                wsActiveIndicator.animateMove = true
+                if (workspacesContainer.visible) {
+                    indicatorReady = true
+                }
+            } else {
+                wsActiveIndicator.x = geom.x
+                wsActiveIndicator.width = geom.width
+                wsActiveIndicator.visible = true
+            }
+        }
 
         anchors.verticalCenter: parent.verticalCenter
-        x: leftCore.x + leftCore.implicitWidth + root.itemGap
-        width: Math.min(workspacesRow.implicitWidth, availableSpace)
+        x: root.waybarPad
+        width: Math.min(wsTrack.implicitWidth, availableSpace)
         height: 22
         clip: true
         visible: opacity > 0.01
         opacity: availableSpace >= 22 ? root.waybarReveal : 0
         enabled: root.waybarMode && root.morphProgress > 0.5
 
-        RowLayout {
-            id: workspacesRow
+        onVisibleChanged: {
+            if (visible) {
+                syncIndicator(true)
+            } else {
+                indicatorReady = false
+            }
+        }
+
+        Connections {
+            target: root
+            function onActiveWorkspaceGeomChanged() {
+                workspacesContainer.syncIndicator(false)
+            }
+        }
+
+        Item {
+            id: wsTrack
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 3
+            implicitWidth: workspacesRow.implicitWidth
+            implicitHeight: 22
+            width: implicitWidth
+            height: implicitHeight
 
-            Repeater {
-                model: root.workspaceList
+            // Smooth sliding selection indicator for the active workspace (expanded bar mode only)
+            Rectangle {
+                id: wsActiveIndicator
+                property bool animateMove: false
+                y: 0
+                height: 22
+                radius: 5
+                visible: false
+                color: root.theme.glassTileHover
+                border.width: 1
+                border.color: root.theme.glassRimBright
 
-                delegate: Rectangle {
-                    required property var modelData
-                    readonly property bool hovered: wsMouse.containsMouse
-                    readonly property bool pressed: wsMouse.pressed
+                Behavior on x {
+                    enabled: wsActiveIndicator.animateMove
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                Behavior on width {
+                    enabled: wsActiveIndicator.animateMove
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
-                    Layout.preferredWidth: modelData.id >= 10 ? 26 : 22
-                    Layout.preferredHeight: 22
-                    Layout.alignment: Qt.AlignVCenter
-                    radius: 11
-                    color: modelData.active
-                        ? root.theme.glassTileHover
-                        : (pressed
+                // Crisp bottom accent bar marking the active workspace
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 2
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.max(8, parent.width - 10)
+                    height: 1.5
+                    radius: 1
+                    color: root.theme.textPrimary
+                    opacity: 0.9
+                }
+            }
+
+            RowLayout {
+                id: workspacesRow
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 3
+
+                Repeater {
+                    model: root.workspaceList
+
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool isActive: modelData.id === root.activeWorkspaceId
+                        readonly property bool hovered: wsMouse.containsMouse
+                        readonly property bool pressed: wsMouse.pressed
+
+                        Layout.preferredWidth: modelData.id >= 10 ? 26 : 22
+                        Layout.preferredHeight: 22
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 5
+                        color: pressed
                             ? root.theme.glassTilePressed
-                            : (hovered ? root.theme.glassHighlight : "transparent"))
-                    border.width: 1
-                    border.color: modelData.active
-                        ? root.theme.glassRimBright
-                        : (hovered ? root.theme.glassBorder : "transparent")
-
-                    Behavior on color {
-                        ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-                    }
-                    Behavior on border.color {
-                        ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: String(modelData.id)
-                        color: modelData.active
-                            ? root.theme.textPrimary
-                            : (hovered
-                                ? "#ffffff"
-                                : (modelData.occupied ? root.theme.textSecondary : root.theme.outline))
-                        font.family: root.motion.monoFamily
-                        font.pixelSize: 11
-                        font.weight: modelData.active
-                            ? Font.DemiBold
-                            : (modelData.occupied ? Font.Medium : Font.Normal)
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
+                            : (hovered && !isActive ? root.theme.glassHighlight : "transparent")
+                        border.width: 1
+                        border.color: hovered && !isActive ? root.theme.glassBorder : "transparent"
 
                         Behavior on color {
                             ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
                         }
-                    }
+                        Behavior on border.color {
+                            ColorAnimation { duration: root.motion.hoverDuration; easing.type: root.motion.hoverEasing }
+                        }
 
-                    MouseArea {
-                        id: wsMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Hyprland.dispatch("workspace " + modelData.id)
-                        onWheel: function(wheel) {
-                            root.stepWorkspace(wheel.angleDelta.y > 0 ? -1 : 1)
+                        Text {
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: isActive ? -0.5 : 0
+                            text: String(modelData.id)
+                            color: isActive
+                                ? "#ffffff"
+                                : (hovered
+                                    ? root.theme.textPrimary
+                                    : (modelData.occupied ? root.theme.textSecondary : root.theme.outline))
+                            opacity: isActive || modelData.occupied || hovered ? 1 : 0.72
+                            font.family: root.motion.monoFamily
+                            font.pixelSize: 11
+                            font.weight: isActive
+                                ? Font.DemiBold
+                                : (modelData.occupied ? Font.Medium : Font.Normal)
+                            verticalAlignment: Text.AlignVCenter
+                            horizontalAlignment: Text.AlignHCenter
+
+                            Behavior on color {
+                                ColorAnimation { duration: 150; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on opacity {
+                                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on anchors.verticalCenterOffset {
+                                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                            }
+                        }
+
+                        // Subtle marker dot for occupied inactive workspaces
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 2.5
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 3
+                            height: 2
+                            radius: 1
+                            color: root.theme.textSecondary
+                            opacity: (!isActive && modelData.occupied) ? 0.65 : 0
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                            }
+                        }
+
+                        MouseArea {
+                            id: wsMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Hyprland.dispatch("workspace " + modelData.id)
+                            onWheel: function(wheel) {
+                                root.stepWorkspace(wheel.angleDelta.y > 0 ? -1 : 1)
+                            }
                         }
                     }
                 }
@@ -292,7 +428,7 @@ Item {
         }
     }
 
-    // Center: Clock & shortened date (opens Control Center)
+    // Clock & shortened date (center in Dynamic Island mode; right section in full-width bar mode)
     PillButton {
         id: clockBtn
         anchors.verticalCenter: parent.verticalCenter
@@ -308,115 +444,6 @@ Item {
         onClicked: root.togglePanel("settings")
     }
 
-    // Waybar Right Indicators: Mic, DND, Night Light, Power Mode, Backlight (only available hardware/services)
-    Item {
-        id: indicatorsContainer
-        readonly property real availableSpace: Math.max(
-            0,
-            rightCore.x - (clockBtn.x + clockBtn.implicitWidth + root.itemGap) - root.itemGap
-        )
-
-        anchors.verticalCenter: parent.verticalCenter
-        x: rightCore.x - width - root.itemGap
-        width: Math.min(indicatorsRow.implicitWidth, availableSpace)
-        height: 22
-        clip: true
-        visible: opacity > 0.01 && root.hasVisibleIndicators
-        opacity: availableSpace >= 22 ? root.waybarReveal : 0
-        enabled: root.waybarMode && root.morphProgress > 0.5
-
-        RowLayout {
-            id: indicatorsRow
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: root.itemGap
-
-            PillButton {
-                visible: root.system.hasMic
-                Layout.alignment: Qt.AlignVCenter
-                theme: root.theme
-                motion: root.motion
-                neutralChrome: true
-                icon: root.system.micIcon
-                accentColor: root.system.micMuted ? root.theme.outline : root.theme.textSecondary
-                horizontalPadding: 6
-                verticalPadding: 3
-                iconSize: 13
-                onClicked: root.system.toggleMicMute()
-            }
-
-            PillButton {
-                visible: root.system.hasDnd
-                Layout.alignment: Qt.AlignVCenter
-                theme: root.theme
-                motion: root.motion
-                neutralChrome: true
-                icon: root.system.dndEnabled ? "󰂛" : "󰂚"
-                accentColor: root.system.dndEnabled ? root.theme.warning : root.theme.textSecondary
-                horizontalPadding: 6
-                verticalPadding: 3
-                iconSize: 13
-                active: root.system.dndEnabled
-                onClicked: root.system.toggleDnd()
-                onSecondaryClicked: root.system.runDetached(["swaync-client", "-t"])
-            }
-
-            PillButton {
-                visible: root.system.hasNightLight
-                Layout.alignment: Qt.AlignVCenter
-                theme: root.theme
-                motion: root.motion
-                neutralChrome: true
-                icon: "󰖔"
-                accentColor: root.system.nightLightEnabled ? root.theme.warning : root.theme.textSecondary
-                horizontalPadding: 6
-                verticalPadding: 3
-                iconSize: 13
-                active: root.system.nightLightEnabled
-                onClicked: root.system.toggleNightLight()
-            }
-
-            PillButton {
-                visible: root.system.hasPowerProfiles
-                Layout.alignment: Qt.AlignVCenter
-                theme: root.theme
-                motion: root.motion
-                neutralChrome: true
-                icon: root.system.powerProfileIcon
-                accentColor: root.system.powerProfileLabel === "Performance"
-                    ? root.theme.primary
-                    : (root.system.powerProfileLabel === "Saver" ? root.theme.success : root.theme.textSecondary)
-                horizontalPadding: 6
-                verticalPadding: 3
-                iconSize: 13
-                active: root.system.powerProfileLabel === "Performance"
-                onClicked: root.system.cyclePowerProfile()
-                onSecondaryClicked: root.togglePanel("battery")
-            }
-
-            PillButton {
-                visible: root.system.hasBacklight
-                Layout.alignment: Qt.AlignVCenter
-                theme: root.theme
-                motion: root.motion
-                neutralChrome: true
-                icon: "󰃟"
-                label: root.system.brightnessPercent + "%"
-                labelFontFamily: root.motion.monoFamily
-                labelFixedWidth: root.fixedBatLabelWidth
-                accentColor: root.theme.textPrimary
-                horizontalPadding: 7
-                verticalPadding: 3
-                iconSize: 13
-                labelSize: 11
-                active: root.activePanel === "settings"
-                onClicked: root.togglePanel("settings")
-                onWheelScrolled: function(deltaY) {
-                    root.system.setBrightness(root.system.brightnessPercent + (deltaY > 0 ? 5 : -5))
-                }
-            }
-        }
-    }
-
     // Right core: Divider + Volume, Wi-Fi, Bluetooth, Battery
     RowLayout {
         id: rightCore
@@ -424,13 +451,12 @@ Item {
         x: root.rightCompactX + (root.rightWaybarX - root.rightCompactX) * root.morphProgress
         spacing: root.itemGap
 
-        // Crisp hairline divider
+        // Crisp hairline divider separating clock from essential system indicators
         Rectangle {
             Layout.preferredWidth: 1
             Layout.preferredHeight: 12
             Layout.alignment: Qt.AlignVCenter
             color: root.theme.glassBorder
-            opacity: root.hasVisibleIndicators ? 1 : (1 - root.morphProgress)
         }
 
         // Volume level & mute state (fixed-width label prevents pill jitter; wheel adjusts, right-click mutes)

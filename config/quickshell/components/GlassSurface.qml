@@ -10,6 +10,7 @@ Rectangle {
     property bool elevated: false
     property bool active: false
     property bool topAttached: false
+    property bool fullWidth: false
     property real cornerRadius: motion.islandRadius
 
     readonly property real topCornerRadius: topAttached ? 0 : cornerRadius
@@ -33,11 +34,13 @@ Rectangle {
         ColorAnimation { duration: root.motion.colorDuration; easing.type: root.motion.expandEasing }
     }
 
-    // Subtle 1px dark-grey outline (top edge omitted when screen-attached)
+    // Subtle 1px dark-grey outline (top edge omitted when screen-attached; side edges omitted when full-width)
     Rectangle {
         visible: root.topAttached
         anchors.fill: parent
         anchors.topMargin: -1
+        anchors.leftMargin: root.fullWidth ? -1 : 0
+        anchors.rightMargin: root.fullWidth ? -1 : 0
         topLeftRadius: 0
         topRightRadius: 0
         bottomLeftRadius: root.bottomCornerRadius
