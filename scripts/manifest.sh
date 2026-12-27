@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# Schema v2 versioned state and file-level ownership manifest manager for Minimal Arch.
-# Stores non-sensitive ownership metadata at ~/.local/state/minimal-arch/manifest.json.
-#
-# Usage:
-#   manifest.sh init [--version <v>] [--mode <m>] [--record-known]
-#   manifest.sh migrate-v2
-#   manifest.sh record-component <id> <mode> [path ...]
-#   manifest.sh record-ownership <id> <mode> <files-list> <dirs-list>
-#   manifest.sh record-file <id> <path...>
-#   manifest.sh record-known-components [components.json]
-#   manifest.sh remove-component <id>
-#   manifest.sh record-package <pkg> <installed_by_us|preexisting> <component>
-#   manifest.sh remove-package <pkg>
-#   manifest.sh record-backup <backup-dir> [reason]
-#   manifest.sh record-update <from-ver> <to-ver> [components-csv]
-#   manifest.sh mark-migration <migration-id>
-#   manifest.sh version | mode | components | pkg-status | owned-packages | has-migration | summary | known-components
-
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -467,12 +449,20 @@ PY
 
 cmd_init() {
     local ver="" mode="" rec_known="false"
-    while (( $# > 0 )); do
+    while (($# > 0)); do
         case "$1" in
-            --version) require_arg "$1" "$#" "${2:-}"; ver="$2"; shift 2 ;;
-            --mode) require_arg "$1" "$#" "${2:-}"; mode="$2"; shift 2 ;;
-            --record-known) rec_known="true"; shift ;;
-            *) error "Unknown option for manifest init: $1" ;;
+        --version)
+            require_arg "$1" "$#" "${2:-}"
+            ver="$2"; shift 2
+            ;;
+        --mode)
+            require_arg "$1" "$#" "${2:-}"
+            mode="$2"; shift 2
+            ;;
+        --record-known)
+            rec_known="true"; shift
+            ;;
+        *) error "Unknown option for manifest init: $1" ;;
         esac
     done
     [[ -n "$ver" ]] || ver="$(repo_version)"
@@ -481,63 +471,72 @@ cmd_init() {
 }
 
 case "${1:-}" in
-    init) shift; cmd_init "$@" ;;
-    migrate-v2) shift; run_py "migrate-v2" "$@" ;;
-    record-known-components) shift; run_py "record-known-components" "$@" ;;
-    record-ownership)
-        shift
-        (( $# >= 4 )) || error "Usage: manifest.sh record-ownership <id> <mode> <files-list> <dirs-list>"
-        [[ -f "$MANIFEST_PATH" ]] || cmd_init
-        run_py "record-ownership" "$@"
-        ;;
-    record-component)
-        shift
-        [[ -n "${1:-}" ]] || error "Usage: manifest.sh record-component <id> <mode> [paths...]"
-        [[ -f "$MANIFEST_PATH" ]] || cmd_init
-        run_py "record-component" "$@"
-        ;;
-    record-file)
-        shift
-        (( $# >= 2 )) || error "Usage: manifest.sh record-file <id> <path...>"
-        [[ -f "$MANIFEST_PATH" ]] || exit 0
-        run_py "record-file" "$@"
-        ;;
-    remove-component)
-        shift
-        [[ -n "${1:-}" ]] || error "Usage: manifest.sh remove-component <id>"
-        run_py "remove-component" "$1"
-        ;;
-    record-package)
-        shift
-        [[ -n "${1:-}" ]] || error "Usage: manifest.sh record-package <pkg> <status> <component>"
-        [[ -f "$MANIFEST_PATH" ]] || cmd_init
-        run_py "record-package" "$1" "${2:-preexisting}" "${3:-core}"
-        ;;
-    remove-package)
-        shift
-        [[ -n "${1:-}" ]] && run_py "remove-package" "$1"
-        ;;
-    record-backup)
-        shift
-        [[ -n "${1:-}" ]] || exit 0
-        [[ -f "$MANIFEST_PATH" ]] || cmd_init
-        run_py "record-backup" "$1" "${2:-manual}"
-        ;;
-    record-update)
-        shift
-        [[ -f "$MANIFEST_PATH" ]] || cmd_init
-        run_py "record-update" "${1:-}" "${2:-}" "${3:-}"
-        ;;
-    mark-migration)
-        shift
-        [[ -n "${1:-}" ]] || exit 0
-        [[ -f "$MANIFEST_PATH" ]] || cmd_init
-        run_py "mark-migration" "$1"
-        ;;
-    version|mode|components|known-components|pkg-status|owned-packages|has-migration|summary)
-        run_py "query" "$@"
-        ;;
-    *)
-        error "Unknown manifest command: ${1:-}"
-        ;;
+init)
+    shift
+    cmd_init "$@"
+    ;;
+migrate-v2)
+    shift
+    run_py "migrate-v2" "$@"
+    ;;
+record-known-components)
+    shift
+    run_py "record-known-components" "$@"
+    ;;
+record-ownership)
+    shift
+    (($# >= 4)) || error "Usage: manifest.sh record-ownership <id> <mode> <files-list> <dirs-list>"
+    [[ -f "$MANIFEST_PATH" ]] || cmd_init
+    run_py "record-ownership" "$@"
+    ;;
+record-component)
+    shift
+    [[ -n "${1:-}" ]] || error "Usage: manifest.sh record-component <id> <mode> [paths...]"
+    [[ -f "$MANIFEST_PATH" ]] || cmd_init
+    run_py "record-component" "$@"
+    ;;
+record-file)
+    shift
+    (($# >= 2)) || error "Usage: manifest.sh record-file <id> <path...>"
+    [[ -f "$MANIFEST_PATH" ]] || exit 0
+    run_py "record-file" "$@"
+    ;;
+remove-component)
+    shift
+    [[ -n "${1:-}" ]] || error "Usage: manifest.sh remove-component <id>"
+    run_py "remove-component" "$1"
+    ;;
+record-package)
+    shift
+    [[ -n "${1:-}" ]] || error "Usage: manifest.sh record-package <pkg> <status> <component>"
+    [[ -f "$MANIFEST_PATH" ]] || cmd_init
+    run_py "record-package" "$1" "${2:-preexisting}" "${3:-core}"
+    ;;
+remove-package)
+    shift
+    [[ -n "${1:-}" ]] && run_py "remove-package" "$1"
+    ;;
+record-backup)
+    shift
+    [[ -n "${1:-}" ]] || exit 0
+    [[ -f "$MANIFEST_PATH" ]] || cmd_init
+    run_py "record-backup" "$1" "${2:-manual}"
+    ;;
+record-update)
+    shift
+    [[ -f "$MANIFEST_PATH" ]] || cmd_init
+    run_py "record-update" "${1:-}" "${2:-}" "${3:-}"
+    ;;
+mark-migration)
+    shift
+    [[ -n "${1:-}" ]] || exit 0
+    [[ -f "$MANIFEST_PATH" ]] || cmd_init
+    run_py "mark-migration" "$1"
+    ;;
+version | mode | components | known-components | pkg-status | owned-packages | has-migration | summary)
+    run_py "query" "$@"
+    ;;
+*)
+    error "Unknown manifest command: ${1:-}"
+    ;;
 esac

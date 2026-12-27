@@ -14,24 +14,33 @@ REFRESH_ONLY=false
 FORCE_REFRESH=false
 INITIAL_QUERY=""
 
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
-        --terminal) USE_TERMINAL=true; shift ;;
-        --no-terminal) USE_TERMINAL=false; shift ;;
-        --refresh-cache|--refresh) FORCE_REFRESH=true; shift ;;
-        --refresh-only) REFRESH_ONLY=true; FORCE_REFRESH=true; shift ;;
-        --query)
-            [[ $# -ge 2 ]] || hold_on_error 1 "Missing argument for --query"
-            INITIAL_QUERY="$2"
-            shift 2
-            ;;
-        -h|--help)
-            printf 'Usage: pkg-install [--terminal | --no-terminal] [--refresh-cache] [--query <text>]\n'
-            exit 0
-            ;;
-        *)
-            hold_on_error 1 "Unknown option: $1"
-            ;;
+    --terminal)
+        USE_TERMINAL=true; shift
+        ;;
+    --no-terminal)
+        USE_TERMINAL=false; shift
+        ;;
+    --refresh-cache | --refresh)
+        FORCE_REFRESH=true; shift
+        ;;
+    --refresh-only)
+        REFRESH_ONLY=true
+        FORCE_REFRESH=true; shift
+        ;;
+    --query)
+        [[ $# -ge 2 ]] || hold_on_error 1 "Missing argument for --query"
+        INITIAL_QUERY="$2"
+        shift 2
+        ;;
+    -h | --help)
+        printf 'Usage: pkg-install [--terminal | --no-terminal] [--refresh-cache] [--query <text>]\n'
+        exit 0
+        ;;
+    *)
+        hold_on_error 1 "Unknown option: $1"
+        ;;
     esac
 done
 
@@ -70,7 +79,7 @@ cleanup_install() {
 trap cleanup_install EXIT INT TERM
 
 # Curated developer & desktop recommendations verified dynamically against live repo/AUR DBs.
-RECOMMENDED_PKGS="btop,lazygit,ripgrep,fd,bat,eza,tmux,yazi,zoxide,jq,git-delta,dust,procs,bottom,fastfetch,neovim,obs-studio,mpv,vlc,gimp,localsend-bin,visual-studio-code-bin,google-chrome,spotify-launcher,obsidian,pavucontrol,hyprpicker,wl-clipboard,cliphist"
+RECOMMENDED_PKGS="btop,lazygit,ripgrep,fd,bat,eza,tmux,yazi,zoxide,jq,git-delta,dust,neovim,obs-studio,mpv,visual-studio-code-bin,obsidian,pavucontrol,hyprpicker,wl-clipboard,cliphist"
 
 # Build tab-delimited package catalog:
 #   col 1: human-readable row with restrained ANSI source tag
@@ -204,7 +213,7 @@ cache_is_fresh() {
     local mtime now
     mtime="$(stat -c %Y -- "$MINIMAL_PKG_CACHE_FILE" 2>/dev/null || printf '0')"
     now="$(date +%s)"
-    (( now - mtime < MINIMAL_PKG_CACHE_TTL ))
+    ((now - mtime < MINIMAL_PKG_CACHE_TTL))
 }
 
 mkdir -p "$MINIMAL_PKG_CACHE_DIR"
@@ -220,7 +229,7 @@ fi
 
 # Preview helper invoked safely via fzf --preview with validated source/pkg arguments.
 PREVIEW_SCRIPT="$TMP_DIR/preview.sh"
-cat > "$PREVIEW_SCRIPT" <<EOF
+cat >"$PREVIEW_SCRIPT" <<EOF
 #!/usr/bin/env bash
 source_kind="\${1:-}"
 pkg="\${2:-}"
@@ -260,21 +269,21 @@ SELECTED=""
 FZF_RC=0
 
 if cache_is_fresh; then
-    SELECTED="$("$FZF_BIN" "${FZF_ARGS[@]}" < "$MINIMAL_PKG_CACHE_FILE")" || FZF_RC=$?
+    SELECTED="$("$FZF_BIN" "${FZF_ARGS[@]}" <"$MINIMAL_PKG_CACHE_FILE")" || FZF_RC=$?
 else
     FIFO_PATH="$TMP_DIR/catalog.fifo"
     CACHE_TMP="$TMP_DIR/catalog.tsv"
     mkfifo "$FIFO_PATH"
 
     (
-        emit_catalog_stream "$CACHE_TMP" "true" > "$FIFO_PATH"
+        emit_catalog_stream "$CACHE_TMP" "true" >"$FIFO_PATH"
         if [[ -s "$CACHE_TMP" ]]; then
             mv -f "$CACHE_TMP" "$MINIMAL_PKG_CACHE_FILE" 2>/dev/null || true
         fi
     ) &
     FEEDER_PID=$!
 
-    SELECTED="$("$FZF_BIN" "${FZF_ARGS[@]}" < "$FIFO_PATH")" || FZF_RC=$?
+    SELECTED="$("$FZF_BIN" "${FZF_ARGS[@]}" <"$FIFO_PATH")" || FZF_RC=$?
 
     # Stop feeder cleanly if user cancelled or picked an item before AUR list finished streaming.
     if [[ -n "${FEEDER_PID:-}" ]] && kill -0 "$FEEDER_PID" 2>/dev/null; then
@@ -286,11 +295,11 @@ else
 fi
 
 # Safe cancellation (Esc / Ctrl-C / empty): close terminal cleanly.
-if (( FZF_RC != 0 )) || [[ -z "$SELECTED" ]]; then
+if ((FZF_RC != 0)) || [[ -z "$SELECTED" ]]; then
     exit 0
 fi
 
-IFS=$'\t' read -r _display pkg_source pkg_name pkg_label <<< "$SELECTED"
+IFS=$'\t' read -r _display pkg_source pkg_name pkg_label <<<"$SELECTED"
 
 if ! validate_pkg_name "$pkg_name"; then
     hold_on_error 1 "Invalid package name rejected: '$pkg_name'"
@@ -319,22 +328,22 @@ elif [[ "$pkg_source" == "aur" ]]; then
         printf '[dry-run] %s -S --needed --noconfirm -- %s\n' "$AUR_HELPER" "$pkg_name"
     else
         case "$(basename "$AUR_HELPER")" in
-            yay)
-                "$AUR_HELPER" -S --needed --noconfirm --answerdiff=None --answerclean=None -- "$pkg_name" || INSTALL_RC=$?
-                ;;
-            paru)
-                "$AUR_HELPER" -S --needed --noconfirm --skipreview -- "$pkg_name" || INSTALL_RC=$?
-                ;;
-            *)
-                "$AUR_HELPER" -S --needed --noconfirm -- "$pkg_name" || INSTALL_RC=$?
-                ;;
+        yay)
+            "$AUR_HELPER" -S --needed --noconfirm --answerdiff=None --answerclean=None -- "$pkg_name" || INSTALL_RC=$?
+            ;;
+        paru)
+            "$AUR_HELPER" -S --needed --noconfirm --skipreview -- "$pkg_name" || INSTALL_RC=$?
+            ;;
+        *)
+            "$AUR_HELPER" -S --needed --noconfirm -- "$pkg_name" || INSTALL_RC=$?
+            ;;
         esac
     fi
 else
     hold_on_error 1 "Unsupported package source '$pkg_source' for '$pkg_name'."
 fi
 
-if (( INSTALL_RC != 0 )); then
+if ((INSTALL_RC != 0)); then
     hold_on_error "$INSTALL_RC" "Failed to install '$pkg_name' (exit $INSTALL_RC)."
 fi
 
