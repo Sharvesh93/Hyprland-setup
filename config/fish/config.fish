@@ -1,6 +1,9 @@
 # Disable greeting
 set -g fish_greeting
 
+# Starship prompt  
+# starship init fish | source
+
 # Editor
 set -gx EDITOR nvim
 set -gx VISUAL nvim
@@ -18,7 +21,8 @@ alias la='eza -a --icons --group-directories-first'
 alias lt='eza --tree --level=2 --icons'
 alias l='eza -1 --icons'
 alias update='sudo pacman -Syu'
-
+alias remove='rm -rf'
+alias di="docker images"
 # Git shortcuts
 alias gs='git status'
 alias ga='git add'
@@ -31,4 +35,5 @@ alias ..='cd ..'
 alias ...='cd ../..'
 alias c='clear'
 
-
+# opencode
+fish_add_path /home/ghostty/.opencode/bin

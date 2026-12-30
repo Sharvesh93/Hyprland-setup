@@ -7,23 +7,23 @@ QtObject {
     // Dominant and complementary colors dynamically generated from wallpaper
     readonly property color background: "#141318"
     readonly property color surface: "#141318"
-    readonly property color surfaceContainer: "#211f24"
+    readonly property color surfaceContainer: "#201f24"
     readonly property color surfaceContainerLow: "#1c1b20"
     readonly property color surfaceContainerHigh: "#2b292f"
     readonly property color surfaceContainerHighest: "#36343a"
 
-    readonly property color primary: "#cebdfe"
-    readonly property color primaryContainer: "#4c3e76"
-    readonly property color textOnPrimary: "#35275d"
-    readonly property color textOnPrimaryContainer: "#e8ddff"
+    readonly property color primary: "#ccbeff"
+    readonly property color primaryContainer: "#4a3e76"
+    readonly property color textOnPrimary: "#33275e"
+    readonly property color textOnPrimaryContainer: "#e7deff"
 
-    readonly property color secondary: "#cbc3dc"
+    readonly property color secondary: "#cac3dc"
     readonly property color secondaryContainer: "#494458"
-    readonly property color textOnSecondary: "#332e41"
+    readonly property color textOnSecondary: "#322e41"
 
-    readonly property color tertiary: "#efb8c9"
-    readonly property color tertiaryContainer: "#633b49"
-    readonly property color textOnTertiary: "#492533"
+    readonly property color tertiary: "#eeb8ca"
+    readonly property color tertiaryContainer: "#623b4a"
+    readonly property color textOnTertiary: "#492534"
 
     readonly property color textColor: "#e6e1e9"
     readonly property color textSecondary: "#cac4cf"
